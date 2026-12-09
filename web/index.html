@@ -3218,6 +3218,7 @@ async function renderChineseReviewSets(){
     <div class="zh-review-set" id="zh-set-${i}">
       <div class="card-title">${escHTML(g.label)} · ${g.items.length}字</div>
       <div class="method-mini" id="zh-rounds-${i}">Loading rounds...</div>
+      <div class="zh-round-grid" id="zh-literacy-${i}"></div>
     </div>`).join('');
   await Promise.all(groups.map(async(g,i)=>{
     const box=document.getElementById('zh-rounds-'+i);
@@ -3233,6 +3234,8 @@ async function renderChineseReviewSets(){
           Round ${r.roundIndex}<br><span>${r.startPos}-${r.endPos}</span><br><span>${status}</span>
         </button>`;
       }).join('');
+      const lit=document.getElementById('zh-literacy-'+i);
+      if(lit)lit.innerHTML=rounds.map(r=>`<button class="zh-round-btn" onclick="startChineseLiteracyTest(${i},${r.roundIndex})">认读测试 ${r.roundIndex}<br><span>${r.startPos}-${r.endPos}</span></button>`).join('');
     }catch(e){
       box.textContent='Could not load rounds: '+e.message;
     }
@@ -3278,6 +3281,72 @@ async function startChineseSetRound(i,roundIndex){
     el.style.display='block';
     el.innerHTML='<div class="empty">'+escHTML(e.message)+'</div>';
   }
+}
+
+// Recognition test: character only (no pinyin, no audio) until the parent reveals it.
+let chineseLiteracy=null;
+const CHINESE_LITERACY_MARKS=[['known','秒认'],['hesitant','犹豫'],['unknown','不会']];
+
+async function startChineseLiteracyTest(i,roundIndex){
+  const group=groupChineseWeeks()[i];
+  if(!group)return;
+  const el=document.getElementById('zh-review-quiz');
+  try{
+    const data=await apiFetch('POST','/chinese/weeks/'+encodeURIComponent(group.key)+'/review-rounds/'+roundIndex+'/start',{});
+    const items=(data.items||[]).slice(0,20);
+    if(!items.length)return;
+    chineseLiteracy={items,idx:0,revealed:false,marked:false,marks:{known:[],hesitant:[],unknown:[]}};
+    el.style.display='block';
+    renderChineseLiteracy(el);
+    el.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    el.style.display='block';
+    el.innerHTML='<div class="empty">'+escHTML(e.message)+'</div>';
+  }
+}
+
+function renderChineseLiteracy(el){
+  const s=chineseLiteracy;
+  if(!s)return;
+  if(s.idx>=s.items.length){
+    el.innerHTML='<div class="card"><div class="card-title">认读测试完成</div>'+CHINESE_LITERACY_MARKS.map(([k,label])=>
+      `<div class="method-mini"><b>${label} · ${s.marks[k].length}</b>：${s.marks[k].map(escHTML).join(' ')||'—'}</div>`).join('')+'</div>';
+    return;
+  }
+  const it=s.items[s.idx];
+  const pinyin=s.revealed?`<div class="zh-wrong-meta">${escHTML(it.pinyin||'')}</div>`:'';
+  const next=s.marked?'<button class="lbtn" onclick="nextChineseLiteracy()">下一个 →</button>':'';
+  el.innerHTML=`<div class="card"><div class="card-title">认读测试 ${s.idx+1}/${s.items.length}</div>
+    <div class="zh-wrong-char">${escHTML(it.character)}</div>${pinyin}
+    <div>${s.marked?'':CHINESE_LITERACY_MARKS.map(([k,label])=>`<button class="lbtn" onclick="markChineseLiteracy('${k}')">${label}</button>`).join(' ')}
+    ${s.revealed?'':'<button class="lbtn" onclick="revealChineseLiteracy()">揭晓拼音</button>'}${next}</div></div>`;
+}
+
+function revealChineseLiteracy(){
+  if(!chineseLiteracy)return;
+  chineseLiteracy.revealed=true;
+  renderChineseLiteracy(document.getElementById('zh-review-quiz'));
+}
+
+async function markChineseLiteracy(state){
+  const s=chineseLiteracy;
+  if(!s||s.marked||!s.marks[state])return;
+  const it=s.items[s.idx];
+  s.marked=true;
+  s.marks[state].push(it.character);
+  try{
+    await apiFetch('PUT','/chinese/review',{character:it.character,kind:'literacy-'+state,correct:state==='known',item:it});
+  }catch(e){console.warn('zh literacy:',e);}
+  renderChineseLiteracy(document.getElementById('zh-review-quiz'));
+}
+
+function nextChineseLiteracy(){
+  const s=chineseLiteracy;
+  if(!s||!s.marked)return;
+  s.idx++;s.revealed=false;s.marked=false;
+  const el=document.getElementById('zh-review-quiz');
+  renderChineseLiteracy(el);
+  if(s.idx>=s.items.length)loadChineseWeeks().then(renderChineseWeeks);
 }
 
 function chineseSetRows(i,withPinyin){

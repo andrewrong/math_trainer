@@ -475,6 +475,14 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 			return
 		}
 	}
+	if isLiteracyKind(req.Kind) {
+		if !literacyMarkKinds[req.Kind] {
+			c.JSON(http.StatusBadRequest, model.APIError{Error: "invalid literacy mark: " + req.Kind})
+			return
+		}
+		// The mark itself decides whether this counts as a miss.
+		req.Correct = req.Kind == "literacy-known"
+	}
 	pinyinWrong, recognitionWrong := 0, 0
 	if !req.Correct {
 		if req.Kind == "pinyin" {
@@ -500,14 +508,18 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
-	if !req.Correct {
+	if !req.Correct || req.Kind == "literacy-known" {
+		kindWrong := 1
+		if req.Correct {
+			kindWrong = 0
+		}
 		if _, err := h.db.ExecContext(c, `
 			INSERT INTO chinese_review_kind_stats(character,kind,wrong_count,last_reviewed_at)
-			VALUES(?,?,1,datetime('now'))
+			VALUES(?,?,?,datetime('now'))
 			ON CONFLICT(character,kind) DO UPDATE SET
-				wrong_count=wrong_count+1,
+				wrong_count=wrong_count+excluded.wrong_count,
 				last_reviewed_at=datetime('now')`,
-			req.Character, req.Kind); err != nil {
+			req.Character, req.Kind, kindWrong); err != nil {
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
 		}

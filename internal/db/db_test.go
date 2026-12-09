@@ -52,7 +52,7 @@ func TestOpenRunsMathFoundationsMigration(t *testing.T) {
 
 func TestOpenRemovesRetiredPianoTables(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy-piano.db")
-	legacy, err := sql.Open("sqlite3", path)
+	legacy, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}

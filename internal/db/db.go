@@ -59,6 +59,9 @@ var mathFoundationsSQL string
 //go:embed migrations/018_chinese_context_stories.sql
 var chineseContextStoriesSQL string
 
+//go:embed migrations/019_chinese_review_schedule.sql
+var chineseReviewScheduleSQL string
+
 // Open opens (or creates) the SQLite database, runs migrations, and returns
 // a *sql.DB ready to use. WAL mode is enabled for better concurrent reads.
 func Open(path string) (*sql.DB, error) {
@@ -130,6 +133,9 @@ func migrate(db *sql.DB) error {
 	}
 	if _, err := db.Exec(chineseContextStoriesSQL); err != nil {
 		return fmt.Errorf("executing Chinese context stories migration: %w", err)
+	}
+	if _, err := db.Exec(chineseReviewScheduleSQL); err != nil {
+		return fmt.Errorf("executing Chinese review schedule migration: %w", err)
 	}
 	return nil
 }

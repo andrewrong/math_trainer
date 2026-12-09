@@ -27,10 +27,12 @@ import (
 type ChineseHandler struct {
 	db *sql.DB
 	ai *ai.Chain
+	// now is injectable so schedule dates need no real clock in tests.
+	now func() time.Time
 }
 
 func NewChinese(db *sql.DB, chain *ai.Chain) *ChineseHandler {
-	return &ChineseHandler{db: db, ai: chain}
+	return &ChineseHandler{db: db, ai: chain, now: time.Now}
 }
 
 func (h *ChineseHandler) Register(r gin.IRouter) {
@@ -39,6 +41,7 @@ func (h *ChineseHandler) Register(r gin.IRouter) {
 	r.GET("/chinese/context-stories/:setKey", h.getContextStory)
 	r.POST("/chinese/context-stories/:setKey", h.regenerateContextStory)
 	r.GET("/chinese/review/due", h.reviewDue)
+	r.GET("/chinese/review/queue", h.reviewQueue)
 	r.PUT("/chinese/review", h.updateReview)
 	r.GET("/chinese/weeks/:weekId/review-rounds", h.reviewRounds)
 	r.POST("/chinese/weeks/:weekId/review-rounds/:roundIndex/start", h.startReviewRound)
@@ -495,7 +498,12 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 	if !req.Correct {
 		wrong = 1
 	}
-	if _, err := h.db.ExecContext(c, `
+	tx, err := h.db.BeginTx(c, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+		return
+	}
+	if _, err := tx.ExecContext(c, `
 		INSERT INTO chinese_review_stats(character,wrong_count,review_count,pinyin_wrong,recognition_wrong,last_reviewed_at)
 		VALUES(?,?,?,?,?,datetime('now'))
 		ON CONFLICT(character) DO UPDATE SET
@@ -505,6 +513,7 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 			recognition_wrong=recognition_wrong+excluded.recognition_wrong,
 			last_reviewed_at=datetime('now')`,
 		req.Character, wrong, 1, pinyinWrong, recognitionWrong); err != nil {
+		_ = tx.Rollback()
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
@@ -513,16 +522,28 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 		if req.Correct {
 			kindWrong = 0
 		}
-		if _, err := h.db.ExecContext(c, `
+		if _, err := tx.ExecContext(c, `
 			INSERT INTO chinese_review_kind_stats(character,kind,wrong_count,last_reviewed_at)
 			VALUES(?,?,?,datetime('now'))
 			ON CONFLICT(character,kind) DO UPDATE SET
 				wrong_count=wrong_count+excluded.wrong_count,
 				last_reviewed_at=datetime('now')`,
 			req.Character, req.Kind, kindWrong); err != nil {
+			_ = tx.Rollback()
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
 		}
+	}
+	if isScheduleKind(req.Kind) {
+		if err := h.updateSchedule(c, tx, req.Character, req.Kind); err != nil {
+			_ = tx.Rollback()
+			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+		return
 	}
 	c.JSON(http.StatusOK, model.OKResponse{OK: true})
 }

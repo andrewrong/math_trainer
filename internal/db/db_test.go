@@ -87,3 +87,25 @@ func TestOpenRemovesRetiredPianoTables(t *testing.T) {
 		}
 	}
 }
+
+func TestChineseScheduleMigrationIdempotent(t *testing.T) {
+	// covers: A8
+	path := filepath.Join(t.TempDir(), "test.db")
+	first, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Exec(`INSERT INTO chinese_review_schedule(character,level,next_due) VALUES('房',2,'2026-12-10'),('家',0,'2026-12-11')`); err != nil {
+		t.Fatal(err)
+	}
+	first.Close()
+	second, err := Open(path)
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer second.Close()
+	var n int
+	if err := second.QueryRow(`SELECT COUNT(*) FROM chinese_review_schedule`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("rows=%d err=%v", n, err)
+	}
+}

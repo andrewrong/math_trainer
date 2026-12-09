@@ -1,0 +1,19 @@
+# Reduces default ripgrep noise: build output, dependencies, logs and local data. Source, tests, scripts and docs stay searchable.
+bin/
+node_modules/
+sdk/typescript/node_modules/
+sdk/typescript/dist/
+dist/
+coverage/
+coverage.out
+*.out
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/server
+.secrets/
+web/audio/tts/
+.impeccable/

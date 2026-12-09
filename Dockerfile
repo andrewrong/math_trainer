@@ -1,5 +1,5 @@
 FROM golang:1.24.11-bookworm AS build
-ENV CGO_ENABLED=1
+ENV CGO_ENABLED=0
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

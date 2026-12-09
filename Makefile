@@ -12,7 +12,7 @@ all: build
 ## Build the server binary
 build:
 	@mkdir -p bin
-	CGO_ENABLED=1 $(GO) build -o $(BINARY) $(MAIN)
+	CGO_ENABLED=0 $(GO) build -o $(BINARY) $(MAIN)
 
 ## Build and run
 run: build
@@ -20,11 +20,11 @@ run: build
 
 ## Run with go run (no binary, slower start)
 go-run:
-	CGO_ENABLED=1 $(GO) run $(MAIN)
+	CGO_ENABLED=0 $(GO) run $(MAIN)
 
 ## Run tests
 test:
-	CGO_ENABLED=1 $(GO) test ./...
+	CGO_ENABLED=0 $(GO) test ./...
 
 ## Delete database (data will be recreated on next start)
 db-reset:
@@ -70,7 +70,7 @@ tidy:
 ## Build release binary (stripped)
 release:
 	@mkdir -p bin
-	CGO_ENABLED=1 $(GO) build -ldflags="-s -w" -o $(BINARY) $(MAIN)
+	CGO_ENABLED=0 $(GO) build -ldflags="-s -w" -o $(BINARY) $(MAIN)
 
 help:
 	@grep -E '^##' Makefile | sed 's/## /  /'

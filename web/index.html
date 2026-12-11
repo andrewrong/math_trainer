@@ -897,6 +897,22 @@ body{font-size:18px;}
 .zh-wrong-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px;}
 .zh-wrong-card{background:var(--card);border:0.5px solid #e0e0da;border-radius:10px;padding:10px;}
 .zh-wrong-char{font-size:30px;font-weight:900;color:var(--ink);}
+.zh-today{max-width:640px;margin:0 auto;padding:8px 0 32px;}
+.zh-today-progress{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:20px;font-weight:700;color:var(--ink);}
+.zh-today-bar{flex:1;height:12px;border-radius:6px;background:#e6e1d4;overflow:hidden;}
+.zh-today-bar i{display:block;height:100%;background:var(--accent,#7a9a7e);}
+.zh-mark-card{background:var(--card);border:1px solid #e0dccf;border-radius:20px;padding:20px;text-align:center;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.zh-mark-char{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:260px;line-height:1.1;height:260px;color:var(--ink);display:flex;align-items:center;justify-content:center;}
+.zh-mark-meta{font-size:28px;color:var(--ink);margin-top:12px;}
+.zh-mark-meta small{display:block;font-size:20px;opacity:.75;}
+.zh-mark-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;}
+.zh-mark-btn{min-height:96px;border-radius:16px;border:2px solid #cfc9b8;background:var(--card);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;}
+.zh-mark-btn b{font-size:24px;}
+.zh-mark-btn small{font-size:14px;opacity:.8;}
+.zh-mark-btn.known{background:var(--accent,#7a9a7e);border-color:var(--accent,#7a9a7e);color:#fff;}
+.zh-mark-reveal,.zh-today-done-btn{min-height:64px;width:100%;margin-top:12px;font-size:22px;border-radius:14px;border:2px solid #cfc9b8;background:transparent;color:var(--ink);cursor:pointer;}
+.zh-today-note{font-size:24px;text-align:center;padding:40px 12px;color:var(--ink);}
+.today-zh-card{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:72px;margin:12px 0;padding:14px 18px;border:1px solid #e0dccf;border-radius:16px;background:var(--card);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;text-align:left;}
 .zh-wrong-meta{font-size:13px;color:#666;line-height:1.5;margin-top:3px;}
 .zh-core-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0;}
 .zh-core-stat{background:var(--card);border:0.5px solid #e0e0da;border-radius:10px;padding:10px;text-align:center;}
@@ -1175,12 +1191,13 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <div class="subject-grid" id="subject-grid">
       <section class="subject-card"><div class="subject-card-top"><span class="subject-icon" aria-hidden="true"><i class="ri-calculator-line"></i></span><div><h2>Math</h2><span class="subject-zh" lang="zh-CN">数学</span><p>Build P4 understanding, then practise it.</p></div></div><button class="subject-continue" id="subject-math-continue" onclick="navigate('#/curriculum')"><span class="subject-continue-copy"><small>Continue</small><strong>Open your main lesson</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button><details class="subject-more"><summary>More practice <i class="ri-arrow-down-s-line" aria-hidden="true"></i></summary><div class="subject-links"><button onclick="navigate('#/math/foundations')"><i class="ri-seedling-line" aria-hidden="true"></i>Math foundations</button><button onclick="navigate('#/math/challenge')"><i class="ri-flashlight-line" aria-hidden="true"></i>Speed 40</button><button onclick="navigate('#/math/add')"><i class="ri-add-circle-line" aria-hidden="true"></i>Number practice</button><button onclick="navigate('#/math/wrongs')"><i class="ri-refresh-line" aria-hidden="true"></i>Review mistakes</button></div></details></section>
       <section class="subject-card"><div class="subject-card-top"><span class="subject-icon" aria-hidden="true"><i class="ph ph-books"></i></span><div><h2>English</h2><span class="subject-zh" lang="zh-CN">英语</span><p>Weekly words, language, reading, and writing.</p></div></div><button class="subject-continue" onclick="navigate('#/english/vocab')"><span class="subject-continue-copy"><small>Continue</small><strong>Practise this week’s words</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button><details class="subject-more"><summary>More practice <i class="ri-arrow-down-s-line" aria-hidden="true"></i></summary><div class="subject-links"><button onclick="navigate('#/english-curriculum')"><i class="ri-book-2-line" aria-hidden="true"></i>English curriculum</button><button onclick="navigate('#/english/vocab')"><i class="ri-spell-check-line" aria-hidden="true"></i>Vocabulary and spelling</button></div></details></section>
-      <section class="subject-card"><div class="subject-card-top"><span class="subject-icon" aria-hidden="true"><i class="ph ph-translate"></i></span><div><h2>Chinese</h2><span class="subject-zh" lang="zh-CN">中文</span><p>Listen carefully, recognise confidently, write from memory.</p></div></div><button class="subject-continue" onclick="navigate('#/chinese/tone')"><span class="subject-continue-copy"><small>Continue</small><strong>Tone Focus · 2, 3, and 4</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button><details class="subject-more"><summary>More practice <i class="ri-arrow-down-s-line" aria-hidden="true"></i></summary><div class="subject-links"><button onclick="navigate('#/chinese/writing')"><i class="ri-pencil-line" aria-hidden="true"></i>Write from memory</button><button onclick="navigate('#/chinese/core')"><i class="ri-character-recognition-line" aria-hidden="true"></i>Core characters</button><button onclick="navigate('#/chinese/review')"><i class="ri-refresh-line" aria-hidden="true"></i>Character review</button></div></details></section>
+      <section class="subject-card"><div class="subject-card-top"><span class="subject-icon" aria-hidden="true"><i class="ph ph-translate"></i></span><div><h2>Chinese</h2><span class="subject-zh" lang="zh-CN">中文</span><p>Listen carefully, recognise confidently, write from memory.</p></div></div><button class="subject-continue" onclick="navigate('#/chinese/tone')"><span class="subject-continue-copy"><small>Continue</small><strong>Tone Focus · 2, 3, and 4</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button><details class="subject-more"><summary>More practice <i class="ri-arrow-down-s-line" aria-hidden="true"></i></summary><div class="subject-links"><button onclick="navigate('#/chinese/writing')"><i class="ri-pencil-line" aria-hidden="true"></i>Write from memory</button><button onclick="navigate('#/chinese/core')"><i class="ri-character-recognition-line" aria-hidden="true"></i>Core characters</button><button onclick="navigate('#/chinese/review')"><i class="ri-refresh-line" aria-hidden="true"></i>Character review</button></div></details><button class="subject-continue" onclick="navigate('#/chinese/today')"><span class="subject-continue-copy"><small>Daily</small><strong>Today’s review</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button></section>
       <section class="subject-card"><div class="subject-card-top"><span class="subject-icon" aria-hidden="true"><i class="ph ph-music-notes"></i></span><div><h2>Piano</h2><span class="subject-zh" lang="zh-CN">钢琴</span><p>Teacher-led practice, made clear at home.</p></div></div><button class="subject-continue" onclick="navigate('#/piano')"><span class="subject-continue-copy"><small>Continue</small><strong>Open this week’s practice</strong></span><i class="ri-arrow-right-line" aria-hidden="true"></i></button><details class="subject-more"><summary>For Parent <i class="ri-arrow-down-s-line" aria-hidden="true"></i></summary><div class="subject-links"><button onclick="navigate('#/piano')"><i class="ri-file-add-line" aria-hidden="true"></i>Add teacher assignment</button></div></details></section>
     </div>
   </div>
 </div>
 
+<div class="sec" id="sec-chtoday"><div class="zh-today" id="chinese-today-page"></div></div>
 <div class="sec" id="sec-piano"><div class="piano-page" id="piano-page"><div class="generating"><span class="spin"></span>Preparing piano practice...</div></div></div>
 
 <div class="sec" id="sec-review">
@@ -1899,6 +1916,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <button class="zh-module-btn" id="zh-mod-writing-btn" onclick="navigate('#/chinese/writing')">Write from Memory</button>
     <button class="zh-module-btn" id="zh-mod-pinyin-btn" onclick="navigate('#/chinese/pinyin')">Pinyin Skills</button>
     <button class="zh-module-btn" id="zh-mod-review-btn" onclick="navigate('#/chinese/review')">Character Review</button>
+    <button class="zh-module-btn" id="zh-mod-today-btn" onclick="navigate('#/chinese/today')">Today’s Review</button>
   </div>
   <div id="zh-week-module">
     <div class="card">
@@ -2207,9 +2225,10 @@ async function renderTodayModule(){
   if(todayPlan.date!==todayKey()){todayPlan=newTodayPlan();saveTodayPlan();}
   const mode=todayPlan.mode,total=mode==='quick'?10:25,steps=mode==='quick'?2:3;
   const loadAlert=mainLessonLoadError?`<div class="today-plan-alert" role="status" aria-live="polite"><span>${escHTML(mainLessonLoadError)} Today is showing a safe fallback.</span><button class="today-plan-retry" type="button" onclick="renderTodayModule()">Retry</button></div>`:'';
-  el.innerHTML=`<header class="today-head"><div><h1 class="today-title">Today</h1><div class="today-subrow"><p class="today-subtitle">Ready for a focused session?</p><span class="today-duration">${total} minutes · ${steps} steps</span></div></div><button class="quick-session-btn" aria-pressed="${mode==='quick'}" onclick="toggleQuickSession()">Quick 10 min</button></header>${loadAlert}${renderTodayTimeline()}<div id="weekly-progress-slot"><div class="generating" role="status"><span class="spin"></span>Loading weekly progress...</div></div>`;
+  el.innerHTML=`<header class="today-head"><div><h1 class="today-title">Today</h1><div class="today-subrow"><p class="today-subtitle">Ready for a focused session?</p><span class="today-duration">${total} minutes · ${steps} steps</span></div></div><button class="quick-session-btn" aria-pressed="${mode==='quick'}" onclick="toggleQuickSession()">Quick 10 min</button></header>${loadAlert}${renderTodayTimeline()}<div id="today-zh-review-slot"></div><div id="weekly-progress-slot"><div class="generating" role="status"><span class="spin"></span>Loading weekly progress...</div></div>`;
   const reviewCount=document.getElementById('review-math-count');
   if(reviewCount)reviewCount.textContent=todayReviewCount()?`${todayReviewCount()} saved math ${todayReviewCount()===1?'mistake':'mistakes'} ready to practise`:'No saved math mistakes are waiting';
+  renderTodayChineseCard();
   const sessions=await loadHistory();
   const slot=document.getElementById('weekly-progress-slot');
   if(slot)slot.innerHTML=renderWeeklyProgress(sessions);
@@ -3312,7 +3331,77 @@ async function startChineseSetRound(i,roundIndex){
 
 // Recognition test: character only (no pinyin, no audio) until the parent reveals it.
 let chineseLiteracy=null;
-const CHINESE_LITERACY_MARKS=[['known','秒认'],['hesitant','犹豫'],['unknown','不会']];
+const CHINESE_LITERACY_MARKS=[['unknown','不会','Not yet'],['hesitant','犹豫','Not sure'],['known','秒认','I know it']];
+
+function chineseMarkButtons(marks,handler){
+  return '<div class="zh-mark-row">'+marks.map(([k,zh,en])=>`<button class="zh-mark-btn ${k}" type="button" onclick="${handler}('${k}')"><b>${en}</b><small lang="zh-CN">${zh}</small></button>`).join('')+'</div>';
+}
+
+function chineseTodayMarks(){return CHINESE_LITERACY_MARKS;}
+
+async function renderTodayChineseCard(){
+  const slot=document.getElementById('today-zh-review-slot');
+  if(!slot)return;
+  let n=0;
+  try{n=((await apiFetch('GET','/chinese/review/queue')).items||[]).length;}catch(e){n=0;}
+  slot.innerHTML=`<button class="today-zh-card" type="button" onclick="navigate('#/chinese/today')"><span>Review Chinese words<br><small>${n?n+' due today':'Nothing due today'}</small></span><span aria-hidden="true">→</span></button>`;
+}
+
+// Today's review: the characters due today, one at a time, shown without help until revealed.
+let chineseToday=null;
+
+async function initChineseToday(){
+  const el=document.getElementById('chinese-today-page');
+  if(!el)return;
+  chineseToday=null;
+  el.innerHTML='<div class="zh-today-note" role="status">Loading…</div>';
+  try{
+    const data=await apiFetch('GET','/chinese/review/queue');
+    chineseToday={items:data.items||[],idx:0,revealed:false};
+  }catch(e){
+    el.innerHTML='<div class="zh-today-note">Could not load today’s review.<br><button class="zh-mark-reveal" type="button" onclick="initChineseToday()">Retry</button></div>';
+    return;
+  }
+  renderChineseToday();
+}
+
+function renderChineseToday(){
+  const el=document.getElementById('chinese-today-page');
+  const s=chineseToday;
+  if(!el||!s)return;
+  if(!s.items.length){
+    el.innerHTML='<div class="zh-today-note">Nothing to review today<button class="zh-today-done-btn" type="button" onclick="navigate(\'#/home\')">Back to Today</button></div>';
+    return;
+  }
+  if(s.idx>=s.items.length){
+    el.innerHTML=`<div class="zh-today-note">All done! You reviewed ${s.items.length} ${s.items.length===1?'word':'words'}.<button class="zh-today-done-btn" type="button" onclick="navigate('#/home')">Back to Today</button></div>`;
+    return;
+  }
+  const it=s.items[s.idx];
+  const pct=Math.round(s.idx/s.items.length*100);
+  const help=s.revealed?`<div class="zh-mark-meta">${escHTML(it.pinyin||'')}<small>${escHTML(it.meaning||'')}</small></div>`:'';
+  el.innerHTML=`<div class="zh-today-progress"><div class="zh-today-bar"><i style="width:${pct}%"></i></div><span>${s.idx+1} / ${s.items.length}</span></div>
+    <div class="zh-mark-card"><div class="zh-mark-char" lang="zh-CN">${escHTML(it.character)}</div>${help}</div>
+    ${s.revealed?'':'<button class="zh-mark-reveal" type="button" onclick="revealChineseToday()">Show pinyin</button>'}
+    ${chineseMarkButtons(chineseTodayMarks(),'markChineseToday')}`;
+}
+
+function revealChineseToday(){
+  if(!chineseToday)return;
+  chineseToday.revealed=true;
+  renderChineseToday();
+}
+
+async function markChineseToday(state){
+  const s=chineseToday;
+  if(!s||s.idx>=s.items.length||!chineseTodayMarks().some(m=>m[0]===state))return;
+  const it=s.items[s.idx];
+  s.idx++;s.revealed=false;
+  try{
+    await apiFetch('PUT','/chinese/review',{character:it.character,kind:'literacy-'+state,correct:state==='known',item:it});
+  }catch(e){console.warn('zh today:',e);}
+  renderChineseToday();
+}
 
 async function startChineseLiteracyTest(i,roundIndex){
   const group=groupChineseWeeks()[i];
@@ -3341,12 +3430,12 @@ function renderChineseLiteracy(el){
     return;
   }
   const it=s.items[s.idx];
-  const pinyin=s.revealed?`<div class="zh-wrong-meta">${escHTML(it.pinyin||'')}</div>`:'';
-  const next=s.marked?'<button class="lbtn" onclick="nextChineseLiteracy()">下一个 →</button>':'';
+  const pinyin=s.revealed?`<div class="zh-mark-meta">${escHTML(it.pinyin||'')}</div>`:'';
+  const next=s.marked?'<button class="zh-mark-reveal" onclick="nextChineseLiteracy()">Next 下一个 →</button>':'';
   el.innerHTML=`<div class="card"><div class="card-title">认读测试 ${s.idx+1}/${s.items.length}</div>
-    <div class="zh-wrong-char">${escHTML(it.character)}</div>${pinyin}
-    <div>${s.marked?'':CHINESE_LITERACY_MARKS.map(([k,label])=>`<button class="lbtn" onclick="markChineseLiteracy('${k}')">${label}</button>`).join(' ')}
-    ${s.revealed?'':'<button class="lbtn" onclick="revealChineseLiteracy()">揭晓拼音</button>'}${next}</div></div>`;
+    <div class="zh-mark-card"><div class="zh-mark-char" lang="zh-CN">${escHTML(it.character)}</div>${pinyin}</div>
+    ${s.marked?'':chineseMarkButtons(CHINESE_LITERACY_MARKS,'markChineseLiteracy')}
+    ${s.revealed?'':'<button class="zh-mark-reveal" onclick="revealChineseLiteracy()">Show pinyin 揭晓拼音</button>'}${next}</div>`;
 }
 
 function revealChineseLiteracy(){
@@ -7002,7 +7091,7 @@ function activityLabel(route){
   if(route.subject==='curriculum')return{subject:'Math',title:'P4 curriculum'};
   if(route.subject==='english')return{subject:'English',title:route.page==='diagnostic'?'English diagnostic':'Vocabulary'};
   if(route.subject==='english-curriculum')return{subject:'English',title:'English curriculum'};
-  if(route.subject==='chinese')return{subject:'Chinese',title:{tone:'Tone Focus',writing:'Write from memory',review:'Character review',pinyin:'Pinyin',week:'Weekly words'}[route.page]||'Core characters'};
+  if(route.subject==='chinese')return{subject:'Chinese',title:{tone:'Tone Focus',writing:'Write from memory',review:'Character review',today:'Today’s review',pinyin:'Pinyin',week:'Weekly words'}[route.page]||'Core characters'};
   if(route.subject==='piano')return{subject:'Piano',title:'Teacher-led practice'};
   if(route.subject==='daily')return{subject:'Today',title:'Mixed review'};
   if(route.subject==='parent'&&route.page)return{subject:'Parent',title:{progress:'Progress',curriculum:'Curriculum mastery','math-diagnostic':'Math diagnostic','english-diagnostic':'English diagnostic',history:'Math history'}[route.page]||'Workspace'};
@@ -7075,6 +7164,7 @@ function applyRoute(route){
   if(route.subject==='english-curriculum'){
     setSubject('engcurr');showSection('engcurr');initEnglishCurriculumModule();return;
   }
+  if(route.subject==='chinese'&&route.page==='today'){setSubject('chinese');showSection('chtoday');initChineseToday();return;}
   if(route.subject==='chinese'){
     setSubject(route.page==='review'?'review':'chinese');showSection('chinese');initChineseModule().then(()=>{
       const page=['week','core','tone','writing','pinyin','review'].includes(route.page)?route.page:'core';

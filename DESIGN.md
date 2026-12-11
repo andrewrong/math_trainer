@@ -273,3 +273,15 @@ This signature card combines a short icon, strong concept title, one-line explan
 - **Don't** shrink learner instructions to dashboard-sized metadata text.
 - **Don't** rely on red or green alone to communicate an answer state.
 - **Don't** turn the interface into a dense administration dashboard or an overly childish cartoon world.
+
+## Calm paper theme (current)
+
+This section supersedes the earlier blue palette above. The learner is 9, reads English, is still learning Chinese, and uses an iPad. The look is warm paper, dark ink, and one sage accent; tokens live in `web/static/theme.css`, linked after the inline styles so it wins.
+
+**Tokens (`:root`):** `--bg #F3EEE2`, `--card #FBF7EE`, `--ink #2E2A24`, `--ink-sub #5C5547`, `--line #DDD3BF`, `--accent #3F6B52`, `--on-accent #FFFFFF`, `--accent-soft #E3EBDD`, `--warn #80520F`, `--warn-bg #F5E7CB`. Ink, ink-sub and warn on their backgrounds and on-accent on accent all meet WCAG contrast 4.5 (checked by `scripts/check_theme_ui.js`). The old blue background and primary are retired.
+
+**Type and touch:** base 18px, secondary text never below 15px, stack `'PingFang SC','Noto Sans SC',system-ui`; Chinese learning characters use `'Kaiti SC','STKaiti','KaiTi',serif`. Buttons and nav items are at least 56px high; cards use a 24px radius. No new CDN dependency.
+
+**Navigation:** at 900px and wider a 132px left rail shows Today, Subjects, Reading (large English label, small 今天/学科/阅读 below, current item filled with the accent). Narrower screens keep a top bar. The Parent entry is a small lock button at the bottom of the rail: a short press only shows "Press and hold"; holding for 1 second opens the parent route.
+
+**Pages:** Today lists the daily tasks as large numbered cards with one Start button each. Subjects shows Math, English, Chinese, Piano as a 2x2 grid with large English titles and small Chinese. Parent pages keep their current language.

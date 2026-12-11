@@ -481,9 +481,9 @@ func countMeanings(items []model.ChineseItem) int {
 }
 
 const (
-	replyGei  = `{"character":"给","meaning":"give"}`
-	replyPao  = `{"character":"跑","meaning":"run"}`
-	replyFang = `{"character":"放","meaning":"put"}`
+	replyGei  = `{"character":"给","meaning":"give","words":["给你"]}`
+	replyPao  = `{"character":"跑","meaning":"run","words":["跑步"]}`
+	replyFang = `{"character":"放","meaning":"put","words":["放学"]}`
 )
 
 func TestChineseWeekLogsTheProviderThatEnriched(t *testing.T) {
@@ -560,5 +560,20 @@ func TestChineseWeekMakesNoSecondCallWhenEveryItemHasMeaning(t *testing.T) {
 	postScriptedWeek(t, threeItemWeek, p)
 	if len(prompts) != 1 {
 		t.Fatalf("calls=%d, want 1", len(prompts))
+	}
+}
+
+func TestCreateWeekRetriesEmptyWords(t *testing.T) {
+	// covers: A4
+	var prompts []string
+	first := `[{"character":"给","meaning":"give"},{"character":"跑","meaning":"run"}]`
+	second := `[{"character":"给","words":["给你"]},{"character":"跑","words":["跑步"]}]`
+	p := scriptedProvider{name: "retry-test", replies: []string{first, second}, prompts: &prompts}
+	code, _, _ := postScriptedWeek(t, `{"label":"W","items":[{"character":"给"},{"character":"跑"}]}`, p)
+	if code != http.StatusOK || len(prompts) != 2 {
+		t.Fatalf("status=%d calls=%d", code, len(prompts))
+	}
+	if !strings.Contains(prompts[1], "给") || !strings.Contains(prompts[1], "跑") {
+		t.Fatalf("second prompt lacks items with empty words: %q", prompts[1])
 	}
 }

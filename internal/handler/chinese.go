@@ -38,6 +38,7 @@ func NewChinese(db *sql.DB, chain *ai.Chain) *ChineseHandler {
 func (h *ChineseHandler) Register(r gin.IRouter) {
 	r.GET("/chinese/weeks", h.listWeeks)
 	r.POST("/chinese/weeks", h.createWeek)
+	r.POST("/chinese/weeks/:weekId/enrich", h.enrichWeek)
 	r.GET("/chinese/context-stories/:setKey", h.getContextStory)
 	r.POST("/chinese/context-stories/:setKey", h.regenerateContextStory)
 	r.GET("/chinese/review/due", h.reviewDue)
@@ -110,7 +111,7 @@ func (h *ChineseHandler) createWeek(c *gin.Context) {
 		for attempt := 0; attempt < 2; attempt++ {
 			asked := items
 			if attempt == 1 {
-				asked = itemsWithoutMeaning(items)
+				asked = itemsNeedingEnrichment(items)
 				if len(asked) == 0 {
 					break
 				}
@@ -1020,6 +1021,119 @@ func itemsWithoutMeaning(items []model.ChineseItem) []model.ChineseItem {
 		}
 	}
 	return out
+}
+
+// itemsNeedingEnrichment returns the items whose meaning or words are empty.
+func itemsNeedingEnrichment(items []model.ChineseItem) []model.ChineseItem {
+	var out []model.ChineseItem
+	for _, it := range items {
+		if it.Meaning == "" || len(it.Words) == 0 {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// enrichWeek fills the empty meaning and words of an existing week. Fields
+// that already have a value are never overwritten.
+func (h *ChineseHandler) enrichWeek(c *gin.Context) {
+	weekID := c.Param("weekId")
+	var week model.ChineseWeek
+	err := h.db.QueryRowContext(c, `SELECT week_id,label,created_at FROM chinese_weeks WHERE week_id=?`, weekID).
+		Scan(&week.WeekID, &week.Label, &week.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusNotFound, model.APIError{Error: "week not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+		return
+	}
+	items := h.loadItems(c, weekID)
+	selected := itemsNeedingEnrichment(items)
+	if len(selected) > 0 {
+		if h.ai == nil {
+			c.JSON(http.StatusBadGateway, model.APIError{Error: "AI is not configured"})
+			return
+		}
+		merged, ok := h.enrichSelected(c, selected)
+		if !ok {
+			c.JSON(http.StatusBadGateway, model.APIError{Error: "AI enrichment failed; nothing was changed"})
+			return
+		}
+		selected = merged
+	}
+	filled, err := h.saveEnrichedWeek(c, items, selected)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+		return
+	}
+	week.Items = h.loadItems(c, weekID)
+	h.attachChineseStats(c, week.Items)
+	c.JSON(http.StatusOK, gin.H{"week": week, "selected": len(selected), "filled": filled})
+}
+
+// enrichSelected asks the AI about items, then once more about those still
+// lacking meaning or words. ok is false when every attempt failed.
+func (h *ChineseHandler) enrichSelected(c *gin.Context, items []model.ChineseItem) ([]model.ChineseItem, bool) {
+	work := make([]model.ChineseItem, len(items))
+	copy(work, items)
+	succeeded := false
+	for attempt := 0; attempt < 2; attempt++ {
+		asked := work
+		if attempt == 1 {
+			asked = itemsNeedingEnrichment(work)
+			if len(asked) == 0 {
+				break
+			}
+		}
+		enriched, _, err := h.enrichItems(c, asked)
+		if err != nil {
+			log.Printf("[chinese] re-enrichment failed: %v", err)
+			continue
+		}
+		succeeded = true
+		work = mergeChineseItems(work, enriched)
+	}
+	return work, succeeded
+}
+
+// saveEnrichedWeek writes meaning and words that were empty in the stored
+// items, in one transaction, and returns how many items gained a value.
+func (h *ChineseHandler) saveEnrichedWeek(c *gin.Context, stored, enriched []model.ChineseItem) (int, error) {
+	byID := map[int64]model.ChineseItem{}
+	for _, it := range enriched {
+		byID[it.ID] = it
+	}
+	tx, err := h.db.BeginTx(c, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	filled := 0
+	for _, old := range stored {
+		en, ok := byID[old.ID]
+		if !ok {
+			continue
+		}
+		newMeaning := old.Meaning == "" && en.Meaning != ""
+		newWords := len(old.Words) == 0 && len(en.Words) > 0
+		if newMeaning {
+			if _, err := tx.ExecContext(c, `UPDATE chinese_items SET meaning=? WHERE id=? AND meaning=''`, en.Meaning, old.ID); err != nil {
+				return 0, err
+			}
+		}
+		if newWords {
+			words, _ := json.Marshal(en.Words)
+			if _, err := tx.ExecContext(c, `UPDATE chinese_items SET words_json=? WHERE id=?`, string(words), old.ID); err != nil {
+				return 0, err
+			}
+		}
+		if newMeaning || newWords {
+			filled++
+		}
+	}
+	return filled, tx.Commit()
 }
 
 // parseEnrichedItems reads the reply of the enrichment prompt: a JSON array,

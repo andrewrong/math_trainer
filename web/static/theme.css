@@ -1,0 +1,77 @@
+/* Calm paper theme: warm paper, dark ink, one sage accent. Linked after the inline styles so it wins. */
+:root{
+  --bg:#F3EEE2;--card:#FBF7EE;--ink:#2E2A24;--ink-sub:#5C5547;--line:#DDD3BF;
+  --accent:#3F6B52;--on-accent:#FFFFFF;--accent-soft:#E3EBDD;--warn:#80520F;--warn-bg:#F5E7CB;
+  --font-ui:'PingFang SC','Noto Sans SC',system-ui,sans-serif;
+  --font-kai:'Kaiti SC','STKaiti','KaiTi',serif;
+}
+html{font-size:18px}
+body{font-family:var(--font-ui);background:var(--bg);color:var(--ink);font-size:18px;line-height:1.5}
+button,input,select,textarea{font-family:inherit}
+.card,.result-card,.daily-scope,.diag-hero,.engdiag-section,.word-card,.week-item,.hub-group,.subject-card,.today-step,.weekly-progress,.today-timeline-shell{background:var(--card);border:1px solid var(--line);border-radius:24px}
+.today-timeline-shell{box-shadow:none}
+.nav-shell{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:none}
+.brand-mark{background:var(--accent-soft);color:var(--accent)}
+.hdr-sub,.progress-info,.result-label,.paper-note,.empty,.week-meta,.streak-label,.chart-title,.hist-type,.generating,.learner-shell-head p,.hub-sub,.hub-link-sub,.subject-card p,.today-subtitle,.today-task-reason,.enter-hint,.activity-crumb{color:var(--ink-sub);font-size:max(15px,1em)}
+.rsl,.hsl,.tcell,.week-day,.today-task-reason,.daily-date,.engdiag-kicker,.diag-level,.notice{font-size:15px}
+.today-title,.hub-title,.learner-shell-head h1,.today-task-title,.subject-card h2{color:var(--ink)}
+.today-task-type,.today-step-state,.today-duration{color:var(--accent)}
+.today-duration{background:var(--accent-soft);border-color:var(--line)}
+.today-step.review-task .today-task-type,.today-plan-alert,.today-plan-alert *{color:var(--warn)}
+.today-plan-alert{background:var(--warn-bg)}
+.today-step.complete .today-step-state,.today-step.complete .today-marker,.today-complete-note{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.today-rail{background:var(--line)}
+.today-marker{background:var(--card)}
+.today-step.current .today-marker{background:var(--accent);color:var(--on-accent)}
+.ans-in,.diag-input,.spell-in,.engdiag-textarea,.lesson-field select{background:var(--card);border-color:var(--line);color:var(--ink)}
+.chinese-char,.char-big,.hanzi,.wc-char,.print-char{font-family:var(--font-kai)}
+
+/* Touch targets: buttons and nav items at least 56px high */
+button,.tab,.subj,.confirm-btn,.start-btn,.hear-btn,.tts-btn,.quick-session-btn,.today-task-action,.subject-continue,.lesson-save-button,.activity-today-link,.diag-choice,.diag-conf{min-height:56px}
+.subject-links button,.subject-more summary{min-height:56px}
+.today-task-action,.subject-continue,.start-btn,.confirm-btn,.lesson-save-button{background:var(--accent);border-color:var(--accent);color:var(--on-accent);border-radius:16px;font-size:20px}
+.today-task-action:hover,.subject-continue:hover{background:#2F5440}
+.today-task-action.secondary,.quick-session-btn{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.quick-session-btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.tab.on,.diag-choice.selected{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.subj.on,.subject-bar .subj.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:none}
+.subj:hover,.subject-bar .subj:hover{background:var(--accent-soft);color:var(--accent);transform:none}
+.subj,.subject-bar .subj{color:var(--ink);font-size:20px;font-weight:700}
+.subj .nav-zh{display:none}
+
+/* Today: numbered cards with one Start button each */
+.today-step{padding:22px;margin-bottom:0}
+.today-task-title{font-size:26px}
+.subject-grid{gap:20px}
+.subject-card{padding:26px}
+.subject-card h2{font-size:30px}
+.subject-card h2 .zh,.subject-zh{display:block;font-size:16px;font-weight:500;color:var(--ink-sub)}
+.subject-icon{background:var(--accent-soft);color:var(--accent)}
+
+/* Parent entry: small lock, held for 1 second */
+.parent-lock{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:56px;padding:8px 14px;border:1px solid var(--line);border-radius:16px;background:transparent;color:var(--ink-sub);font-size:15px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.parent-lock.holding{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.parent-lock.on{background:var(--accent);color:var(--on-accent)}
+.parent-hint{font-size:15px;color:var(--warn);background:var(--warn-bg);border-radius:12px;padding:6px 10px;text-align:center}
+.parent-hint[hidden]{display:none}
+.nav-shell .nav-foot{display:flex;flex-direction:column;align-items:center;gap:8px;margin-left:12px}
+
+/* Left rail at 900px and above */
+@media (min-width:900px){
+  .app{display:grid;grid-template-columns:132px minmax(0,1fr);gap:24px;align-items:start}
+  .nav-shell{position:sticky;top:12px;display:flex;flex-direction:column;align-items:stretch;gap:16px;width:132px;min-height:calc(100vh - 48px);padding:14px 8px;gap:12px}
+  .brand-lockup{justify-content:center;padding:0}
+  .brand-button{display:none}
+  .subject-bar{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;overflow:visible}
+  .subj,.subject-bar .subj{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:72px;padding:10px 4px;border-radius:20px;width:100%}
+  .subj i{display:none}
+  .subj .nav-label{font-size:20px;font-weight:700;line-height:1.2}
+  .subj .nav-zh{display:block;font-size:15px;font-weight:500;line-height:1.2}
+  .nav-shell .nav-foot{margin:auto 0 0;width:100%}
+  .parent-lock{width:100%}
+  .main-panel{margin-top:0}
+}
+@media (max-width:899px){
+  .subj .nav-zh{display:none}
+  .nav-shell .nav-foot{flex-direction:row;margin-left:auto}
+}

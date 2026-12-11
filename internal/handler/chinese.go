@@ -107,28 +107,32 @@ func (h *ChineseHandler) createWeek(c *gin.Context) {
 	var enrichErr *enrichError
 	if h.ai != nil {
 		// A partial reply is used as it is; the items it missed are asked for
-		// once more through the same chain, and there is no third call.
-		for attempt := 0; attempt < 2; attempt++ {
-			asked := items
-			if attempt == 1 {
-				asked = itemsNeedingEnrichment(items)
-				if len(asked) == 0 {
-					break
+		// once more through the same chain, and there is no third call. Items
+		// go in batches so one bad reply does not lose the whole week.
+		for _, batch := range chineseBatches(items) {
+			// batch shares its backing array with items, so merging fills items.
+			for attempt := 0; attempt < 2; attempt++ {
+				asked := batch
+				if attempt == 1 {
+					asked = itemsNeedingEnrichment(batch)
+					if len(asked) == 0 {
+						break
+					}
 				}
-			}
-			enriched, provider, err := h.enrichItems(c, asked)
-			if err != nil {
-				if !errors.As(err, &enrichErr) {
-					enrichErr = &enrichError{kind: enrichProviderError}
+				enriched, provider, err := h.enrichItems(c, asked)
+				if err != nil {
+					if !errors.As(err, &enrichErr) {
+						enrichErr = &enrichError{kind: enrichProviderError}
+					}
+					log.Printf("[chinese] enrichment failed: provider=%s kind=%s%s", enrichErr.providerName(), enrichErr.kind, enrichErr.detail())
+					continue
 				}
-				log.Printf("[chinese] enrichment failed: provider=%s kind=%s%s", enrichErr.providerName(), enrichErr.kind, enrichErr.detail())
-				continue
+				enrichErr = nil
+				if len(enriched) > 0 {
+					mergeChineseItems(batch, enriched)
+				}
+				log.Printf("[chinese] enrichment ok: provider=%s filled=%d/%d", provider, len(batch)-len(itemsWithoutMeaning(batch)), len(batch))
 			}
-			enrichErr = nil
-			if len(enriched) > 0 {
-				items = mergeChineseItems(items, enriched)
-			}
-			log.Printf("[chinese] enrichment ok: provider=%s filled=%d/%d", provider, len(items)-len(itemsWithoutMeaning(items)), len(items))
 		}
 	}
 	for i, fb := range fallback {
@@ -1051,13 +1055,15 @@ func (h *ChineseHandler) enrichWeek(c *gin.Context) {
 	}
 	items := h.loadItems(c, weekID)
 	selected := itemsNeedingEnrichment(items)
+	total, failed := len(selected), 0
 	if len(selected) > 0 {
 		if h.ai == nil {
 			c.JSON(http.StatusBadGateway, model.APIError{Error: "AI is not configured"})
 			return
 		}
-		merged, ok := h.enrichSelected(c, selected)
-		if !ok {
+		var merged []model.ChineseItem
+		merged, failed = h.enrichInBatches(c, weekID, selected)
+		if failed == len(selected) {
 			c.JSON(http.StatusBadGateway, model.APIError{Error: "AI enrichment failed; nothing was changed"})
 			return
 		}
@@ -1070,12 +1076,46 @@ func (h *ChineseHandler) enrichWeek(c *gin.Context) {
 	}
 	week.Items = h.loadItems(c, weekID)
 	h.attachChineseStats(c, week.Items)
-	c.JSON(http.StatusOK, gin.H{"week": week, "selected": len(selected), "filled": filled})
+	c.JSON(http.StatusOK, gin.H{"week": week, "selected": total, "filled": filled, "failed": failed})
 }
 
-// enrichSelected asks the AI about items, then once more about those still
+// enrichBatchSize is the most items one AI enrichment call may carry.
+const enrichBatchSize = 10
+
+// chineseBatches splits items into consecutive slices of at most enrichBatchSize.
+func chineseBatches(items []model.ChineseItem) [][]model.ChineseItem {
+	var out [][]model.ChineseItem
+	for lo := 0; lo < len(items); lo += enrichBatchSize {
+		out = append(out, items[lo:min(lo+enrichBatchSize, len(items))])
+	}
+	return out
+}
+
+func batchCharacters(items []model.ChineseItem) string {
+	var sb strings.Builder
+	for _, it := range items {
+		sb.WriteString(it.Character)
+	}
+	return sb.String()
+}
+
+// enrichInBatches enriches items in batches of at most enrichBatchSize, so one
+// bad batch does not lose the others. failed counts the items of batches whose
+// every attempt failed; those items are returned unchanged.
+func (h *ChineseHandler) enrichInBatches(c *gin.Context, weekID string, items []model.ChineseItem) (merged []model.ChineseItem, failed int) {
+	for _, batch := range chineseBatches(items) {
+		work, ok := h.enrichSelected(c, weekID, batch)
+		if !ok {
+			failed += len(batch)
+		}
+		merged = append(merged, work...)
+	}
+	return merged, failed
+}
+
+// enrichSelected asks the AI about one batch, then once more about those still
 // lacking meaning or words. ok is false when every attempt failed.
-func (h *ChineseHandler) enrichSelected(c *gin.Context, items []model.ChineseItem) ([]model.ChineseItem, bool) {
+func (h *ChineseHandler) enrichSelected(c *gin.Context, weekID string, items []model.ChineseItem) ([]model.ChineseItem, bool) {
 	work := make([]model.ChineseItem, len(items))
 	copy(work, items)
 	succeeded := false
@@ -1089,7 +1129,11 @@ func (h *ChineseHandler) enrichSelected(c *gin.Context, items []model.ChineseIte
 		}
 		enriched, _, err := h.enrichItems(c, asked)
 		if err != nil {
-			log.Printf("[chinese] re-enrichment failed: %v", err)
+			var ee *enrichError
+			if !errors.As(err, &ee) {
+				ee = &enrichError{kind: enrichProviderError}
+			}
+			log.Printf("[chinese] enrichment batch failed: week=%s attempt=%d characters=%s provider=%s kind=%s%s", weekID, attempt+1, batchCharacters(asked), ee.providerName(), ee.kind, ee.detail())
 			continue
 		}
 		succeeded = true

@@ -2787,6 +2787,7 @@ function renderChineseWeeks(){
         <button class="lbtn" onclick="exportChineseSet(${i},false)">导出字表 Export Characters</button>
         <button class="lbtn" onclick="exportChineseSet(${i},true)">导出字+拼音 Export with Pinyin</button>
       </div>
+      <div class="method-mini" id="zh-dictate-msg-${i}" role="status" style="display:none;"></div>
       <div class="zh-story" id="zh-story-${i}" style="display:none;">${renderChineseMiniStory(w)}</div>
       <div id="zh-context-${i}" style="display:none;"></div>
       <div class="zh-item-grid" id="zh-cards-${i}" style="display:none;">${(w.items||[]).map(renderChineseItemCard).join('')}</div>
@@ -3683,7 +3684,7 @@ function showChineseResult(el){
 }
 
 function chineseWritingEligibleItems(items){
-  return uniqueChineseItems(items).filter(it=>Array.from(it.character||'').length===1&&it.pinyin&&(it.meaning||(it.words||[]).length));
+  return uniqueChineseItems(items).filter(it=>Array.from(it.character||'').length===1&&String(it.pinyin||'').trim());
 }
 
 function chineseWritingSourceDate(group){
@@ -3773,7 +3774,12 @@ function renderChineseWritingPicker(){
 
 function openChineseWritingForWeek(index){
   const group=groupChineseWeeks()[index];if(!group)return;
-  const source=chineseWritingSources().find(value=>value.key===group.key);if(!source)return;
+  const source=chineseWritingSources().find(value=>value.key===group.key);
+  if(!source){
+    const msg=document.getElementById('zh-dictate-msg-'+index);
+    if(msg){msg.textContent='No characters to dictate in this week yet · 这周还没有可听写的字';msg.style.display='block';}
+    return;
+  }
   chineseWritingPicker={source:source.key,selected:source.items.map(item=>item.character),touched:false};
   stopChineseWritingAudio();
   chineseWriting={deck:[],idx:0,correct:0,revealed:false,locked:false,lastCorrect:false,sourceLabel:source.label,audioPlayed:false,audioAvailable:null};
@@ -3781,7 +3787,7 @@ function openChineseWritingForWeek(index){
   const quiz=document.getElementById('zh-writing-quiz');if(quiz){quiz.style.display='none';quiz.innerHTML='';}
   navigate('#/chinese/writing');
   renderChineseWritingPicker();
-  document.getElementById('zh-writing-picker')?.scrollIntoView({behavior:'smooth',block:'center'});
+  requestAnimationFrame(()=>document.getElementById('zh-writing-picker')?.scrollIntoView({behavior:'smooth',block:'center'}));
 }
 
 function chineseKindWrongCount(it,kind){
@@ -3809,8 +3815,7 @@ function chineseWritingWordClue(it){
 }
 
 function chineseWritingMeaningClue(it){
-  const meaning=(it.meaning||'').replaceAll(it.character,'□').trim();
-  return meaning||'Use the pinyin and word clue.';
+  return String(it.meaning||'').replaceAll(it.character,'□').trim();
 }
 
 function stopChineseWritingAudio(){
@@ -3870,7 +3875,7 @@ function renderChineseWritingPrompt(){
     loadChineseWeeks().then(()=>{renderChineseWeeks();renderChineseReviewDashboard();});
     return;
   }
-  const clue=chineseWritingWordClue(it);
+  const clue=chineseWritingWordClue(it),meaningClue=chineseWritingMeaningClue(it);
   const reveal=chineseWriting.revealed?`<div class="zh-write-square" aria-label="Correct character ${escHTML(it.character)}"><span>${escHTML(it.character)}</span></div><div class="method-mini">${escHTML(it.shapeHint||'Compare the left and right parts, the overall shape, and any easy-to-miss strokes.')}</div>`:'';
   const audioUnavailable=chineseWriting.audioAvailable===false;
   const audioLabel=audioUnavailable?'Audio unavailable':(chineseWriting.audioPlayed?'Play again':'Play pronunciation');
@@ -3879,7 +3884,7 @@ function renderChineseWritingPrompt(){
   let action=`<button class="start-btn" style="width:100%;max-width:620px;margin:18px auto 0;" onclick="revealChineseWriting()">I wrote it — reveal the character</button>`;
   if(chineseWriting.revealed&&!chineseWriting.locked)action=`<div class="zh-writing-actions"><button class="lbtn" onclick="answerChineseWriting(false)">Needs another try</button><button class="start-btn" onclick="answerChineseWriting(true)">Looks right</button></div>`;
   if(chineseWriting.locked)action=`<div class="zh-writing-feedback ${chineseWriting.lastCorrect?'ok':'warn'}">${chineseWriting.lastCorrect?'<b>Good retrieval.</b> Say the word once before moving on.':'<b>Copy it correctly once on paper.</b> Notice the structure, not just the individual strokes.'}<div id="zh-writing-save"></div></div><button class="next-btn" id="zh-writing-next" style="width:100%;max-width:620px;margin:10px auto 0;" onclick="nextChineseWriting()" disabled>Next →</button>`;
-  el.innerHTML=`<div class="zh-writing-stage"><div class="progress-info"><span>${escHTML(chineseWriting.sourceLabel)} · ${chineseWriting.idx+1} / ${chineseWriting.deck.length}</span><span>${chineseWriting.correct} recalled</span></div><div class="zh-writing-pinyin">${escHTML(it.pinyin)}</div>${audioControl}<div class="zh-writing-meaning">${escHTML(chineseWritingMeaningClue(it))}</div>${clue?`<div class="zh-writing-clue">Word clue: ${escHTML(clue)}</div>`:''}${reveal}${action}</div>`;
+  el.innerHTML=`<div class="zh-writing-stage"><div class="progress-info"><span>${escHTML(chineseWriting.sourceLabel)} · ${chineseWriting.idx+1} / ${chineseWriting.deck.length}</span><span>${chineseWriting.correct} recalled</span></div><div class="zh-writing-pinyin">${escHTML(it.pinyin)}</div>${audioControl}${meaningClue?`<div class="zh-writing-meaning">${escHTML(meaningClue)}</div>`:''}${clue?`<div class="zh-writing-clue">Word clue: ${escHTML(clue)}</div>`:''}${reveal}${action}</div>`;
   if(!chineseWriting.audioPlayed){chineseWriting.audioPlayed=true;playChineseWritingAudio(true);}
 }
 

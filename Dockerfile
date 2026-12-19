@@ -1,4 +1,4 @@
-FROM golang:1.24.11-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 ENV CGO_ENABLED=0
 WORKDIR /src
 COPY go.mod go.sum ./

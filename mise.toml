@@ -1,6 +1,6 @@
 [tools]
-go = "1.24.11"
-node = "24"
+go = "1.27.5"
+node = "26.15.1"
 
 [tasks.build]
 description = "Build the Learning Compass server"

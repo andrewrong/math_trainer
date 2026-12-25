@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/net/html"
@@ -516,11 +517,19 @@ func cleanReadingSectionTitle(title, bookTitle string) string {
 	if title == "" || bookTitle == "" {
 		return title
 	}
-	lowerTitle := strings.ToLower(title)
+	// EqualFold matches rune by rune, so only the tail with as many runes as the
+	// book title can match. Comparing it once keeps long titles linear.
+	start := len(title)
+	for range utf8.RuneCountInString(bookTitle) {
+		_, size := utf8.DecodeLastRuneInString(title[:start])
+		start -= size
+	}
+	if !strings.EqualFold(title[start:], bookTitle) {
+		return title
+	}
 	for _, separator := range []string{", ", " | ", " — ", " - ", ": "} {
-		suffix := separator + strings.ToLower(bookTitle)
-		if strings.HasSuffix(lowerTitle, suffix) {
-			return strings.TrimSpace(title[:len(title)-len(suffix)])
+		if head, ok := strings.CutSuffix(title[:start], separator); ok {
+			return strings.TrimSpace(head)
 		}
 	}
 	return title

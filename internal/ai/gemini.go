@@ -110,9 +110,10 @@ func (p *GeminiProvider) call(ctx context.Context, system string, parts []gemini
 		reqBody.SystemInstruction = &geminiSystem{Parts: []geminiPart{{Text: system}}}
 	}
 	body, _ := json.Marshal(reqBody)
-	url := fmt.Sprintf("%s/v1beta/models/%s:generateContent?key=%s", p.baseURL, p.model, p.apiKey)
+	url := fmt.Sprintf("%s/v1beta/models/%s:generateContent", p.baseURL, p.model)
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", p.apiKey)
 
 	resp, err := p.client.Do(req)
 	if err != nil {

@@ -2,13 +2,13 @@
 
 The service already runs from the owner's old checkout. `crew` deploys it as a docker service:
 it checks out the deployed commit into `<service dir>/app/`, tags the image with the short
-commit and runs `docker compose -p math_trainer --project-directory <service dir>/app`. It
-hands `compose.yaml` three variables and nothing else:
+commit and runs `docker compose -p math_trainer --project-directory <service dir>/app`. The
+foreman keeper passes `compose.yaml` these three variables:
 
-- `CREW_SERVICE_DIR`: the service directory; `compose.yaml` mounts only its `data/` and
+- `KEEPER_SERVICE_DIR`: the service directory; `compose.yaml` mounts only its `data/` and
   `config/`;
-- `CREW_SECRETS`: the directory of service secrets, outside the service directory;
-- `CREW_IMAGE`: the image of the release.
+- `KEEPER_SECRETS`: the directory of service secrets, outside the service directory;
+- `KEEPER_IMAGE`: the image of the release.
 
 Placeholders: `<checkout>` is the owner's old checkout of this repository, `<service dir>` is
 the directory of the service, `<secrets dir>` is the directory of service secrets. The service
@@ -101,9 +101,9 @@ Keep the old database in `<checkout>` (and the backup of step 2) until the owner
 page. Rollback before the first deploy has a previous release: stop the container, then start
 the old binary as before. `compose.yaml` needs its three variables and the deployed checkout
 even to stop the container, so give them (`down` does not use the image, so any value of
-`CREW_IMAGE` will do):
+`KEEPER_IMAGE` will do):
 
 ```sh
-CREW_SERVICE_DIR=<service dir> CREW_SECRETS=<secrets dir> CREW_IMAGE=math_trainer:rollback \
+KEEPER_SERVICE_DIR=<service dir> KEEPER_SECRETS=<secrets dir> KEEPER_IMAGE=math_trainer:rollback \
   docker compose -p math_trainer --project-directory <service dir>/app down
 ```

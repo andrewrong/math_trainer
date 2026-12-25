@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	appdb "mathtrainer/internal/db"
+	"mathtrainer/internal/model"
 )
 
 // Fixed "today" for schedule tests: 2026-12-09.
@@ -179,5 +180,59 @@ func TestChineseReviewQueueLimit(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 20 {
 		t.Fatalf("err=%v n=%d", err, len(body.Items))
+	}
+}
+
+// covers: A1
+func TestStartReviewRoundIndexOutOfRange(t *testing.T) {
+	database, router := scheduleEnv(t)
+	if _, err := database.Exec(`INSERT INTO chinese_weeks(week_id,label) VALUES('w1','Week')`); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 25 {
+		if _, err := database.Exec(`INSERT INTO chinese_items(week_id,character,pinyin,tone,meaning,words_json,example_sentence,pinyin_hint,shape_hint) VALUES('w1',?,'','','','[]','','','')`, string(rune('一'+i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		index     string
+		wantCode  int
+		wantItems int
+	}{
+		{"461168601842738792", http.StatusOK, 0},
+		{"9223372036854775807", http.StatusOK, 0},
+		{"99999999999999999999", http.StatusBadRequest, 0},
+		{"abc", http.StatusBadRequest, 0},
+		{"1", http.StatusOK, 20},
+		{"2", http.StatusOK, 5},
+		{"3", http.StatusOK, 0},
+		{"0", http.StatusOK, 20},
+	}
+	for _, tt := range tests {
+		t.Run(tt.index, func(t *testing.T) {
+			// Without recovery a handler panic would abort the whole test binary.
+			defer func() {
+				if p := recover(); p != nil {
+					t.Fatalf("handler panicked: %v", p)
+				}
+			}()
+			rec := readingJSONRequest(t, router, http.MethodPost, "/api/v1/chinese/weeks/w1/review-rounds/"+tt.index+"/start", "")
+			if rec.Code != tt.wantCode {
+				t.Fatalf("code=%d body=%s, want %d", rec.Code, rec.Body.String(), tt.wantCode)
+			}
+			var body struct {
+				Items []model.ChineseItem `json:"items"`
+				Error string              `json:"error"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if len(body.Items) != tt.wantItems {
+				t.Fatalf("items=%d, want %d", len(body.Items), tt.wantItems)
+			}
+			if tt.wantCode == http.StatusBadRequest && body.Error != "roundIndex must be a number" {
+				t.Fatalf("error=%q", body.Error)
+			}
+		})
 	}
 }

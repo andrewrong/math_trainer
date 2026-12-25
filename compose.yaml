@@ -7,6 +7,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      TZ: Asia/Shanghai
     env_file:
       - ${KEEPER_SECRETS:?set KEEPER_SECRETS to the directory of service secrets}/math_trainer.env
     extra_hosts:

@@ -16,7 +16,7 @@ import (
 )
 
 // Fixed "today" for schedule tests: 2026-12-09.
-var scheduleToday = time.Date(2026, 12, 9, 15, 0, 0, 0, time.Local)
+var scheduleToday = time.Date(2026, 12, 9, 15, 0, 0, 0, learningZone)
 
 func scheduleEnv(t *testing.T) (*sql.DB, *gin.Engine) {
 	t.Helper()

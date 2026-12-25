@@ -1989,6 +1989,8 @@ const NS='http://www.w3.org/2000/svg';
 const BATCH=30;
 /* API base — relative so it works on any device/IP */
 const API='/api/v1';
+/* The learner's calendar day, whatever zone the device uses. */
+const LEARNING_TIME_ZONE='Asia/Shanghai';
 async function apiFetch(method,path,body){
   const opts={method,headers:{'Content-Type':'application/json'}};
   if(body!=null)opts.body=JSON.stringify(body);
@@ -2172,26 +2174,17 @@ function renderTodayTimeline(){
   </section>`;
 }
 
-function startOfCurrentWeek(){
-  const d=new Date();
-  const offset=(d.getDay()+6)%7;
-  d.setHours(0,0,0,0);d.setDate(d.getDate()-offset);
-  return d;
-}
-
 function renderWeeklyProgress(sessions){
-  const start=startOfCurrentWeek(),doneDates=new Set();
-  (sessions||[]).forEach(s=>{
-    const d=new Date(s.date);
-    if(Number.isNaN(d.getTime())||d<start)return;
-    const day=(d.getDay()+6)%7;
-    if(day<5)doneDates.add(d.toLocaleDateString('en-CA'));
-  });
-  if(todayPlan.completedFull.length>=3)doneDates.add(new Date().toLocaleDateString('en-CA'));
+  const today=todayKey(),start=weekStartKey(today),doneDates=new Set();
   const days=['Mon','Tue','Wed','Thu','Fri'];
+  const dateKeys=days.map((label,index)=>shiftDateKey(start,index));
+  (sessions||[]).forEach(s=>{
+    const key=learningDateKey(new Date(s.date));
+    if(dateKeys.includes(key))doneDates.add(key);
+  });
+  if(todayPlan.completedFull.length>=3)doneDates.add(today);
   const dayHTML=days.map((label,index)=>{
-    const d=new Date(start);d.setDate(start.getDate()+index);
-    const done=doneDates.has(d.toLocaleDateString('en-CA'));
+    const done=doneDates.has(dateKeys[index]);
     return `<div class="week-day ${done?'done':''}"><span>${label}</span><span class="week-dot">${done?todayCheckIcon():''}</span></div>`;
   }).join('');
   const count=Math.min(5,doneDates.size);
@@ -2419,10 +2412,21 @@ async function clearHistory(){
   renderHistory();
 }
 
-function todayKey(){
-  const d=new Date();
+// YYYY-MM-DD of a moment in the learning zone; empty for an invalid date.
+function learningDateKey(date){
+  if(Number.isNaN(date.getTime()))return '';
+  const parts={};
+  new Intl.DateTimeFormat('en-US',{timeZone:LEARNING_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'})
+    .formatToParts(date).forEach(p=>{parts[p.type]=p.value;});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+// Date keys are plain calendar dates, so their arithmetic is done in UTC.
+function shiftDateKey(key,days){
+  const d=new Date(key+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);
   return d.toISOString().slice(0,10);
 }
+function weekStartKey(key){return shiftDateKey(key,-((new Date(key+'T00:00:00Z').getUTCDay()+6)%7));}
+function todayKey(){return learningDateKey(new Date());}
 function makeSeededRng(seedText){
   let h=2166136261;
   for(let i=0;i<seedText.length;i++){
@@ -2756,7 +2760,7 @@ function parseChineseInput(){
 
 async function saveChineseWeek(){
   const msg=document.getElementById('zh-week-msg');
-  const label=(document.getElementById('zh-week-label').value||`中文课 ${new Date().toLocaleDateString()}`).trim();
+  const label=(document.getElementById('zh-week-label').value||`中文课 ${new Date().toLocaleDateString(undefined,{timeZone:LEARNING_TIME_ZONE})}`).trim();
   const items=parseChineseInput();
   if(!items.length){msg.textContent='先输入至少一个字或词。';return;}
   if(items.length>200){msg.textContent='一次最多保存 200 个字词。请拆成两周或两批保存。';return;}
@@ -5078,7 +5082,7 @@ async function uploadCurriculumMapImage(){
 
 async function initDailyModule(){
   const el=document.getElementById('daily-date-label');
-  if(el)el.textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  if(el)el.textContent=new Date().toLocaleDateString(undefined,{timeZone:LEARNING_TIME_ZONE,weekday:'long',month:'short',day:'numeric'});
   renderDailyStatus();
   dailyReady=true;
 }
@@ -5094,10 +5098,9 @@ function saveDailyDone(dateKey,summary){
 function dailyStreak(){
   const m=dailyDoneMap();
   let streak=0;
-  const d=new Date();
+  const today=todayKey();
   for(let i=0;i<365;i++){
-    const key=d.toISOString().slice(0,10);
-    if(m[key]){streak++;d.setDate(d.getDate()-1);}
+    if(m[shiftDateKey(today,-i)])streak++;
     else break;
   }
   return streak;
@@ -7673,9 +7676,9 @@ async function renderHistory(){
   const all=await loadHistory();
   const filtered=histFilter==='all'?all:all.filter(r=>r.area===histFilter);
 
-  const days=new Set(all.map(r=>r.date.slice(0,10)));
-  let streak=0;const today=new Date();
-  for(let i=0;i<365;i++){const d=new Date(today);d.setDate(d.getDate()-i);if(days.has(d.toISOString().slice(0,10)))streak++;else break;}
+  const days=new Set(all.map(r=>learningDateKey(new Date(r.date))));
+  let streak=0;const today=todayKey();
+  for(let i=0;i<365;i++){if(days.has(shiftDateKey(today,-i)))streak++;else break;}
   document.getElementById('streak-num').textContent=streak;
   document.getElementById('total-sessions').textContent=all.length;
 
@@ -10384,15 +10387,6 @@ async function openEngView(view,weekId){
 function initEngTab(){renderEngFeed();}
 
 /* ===== Reading Journal ===== */
-function readingWeekStartDate(){
-  const d=new Date(),day=(d.getDay()+6)%7;
-  d.setHours(12,0,0,0);d.setDate(d.getDate()-day);return d;
-}
-function readingISODate(d){
-  const year=d.getFullYear(),month=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
-  return `${year}-${month}-${day}`;
-}
-function readingToday(){return readingISODate(new Date());}
 function readingProfile(){return readingSt.profiles.find(p=>p.profileId===readingSt.profileId)||readingSt.profiles[0]||{displayName:'Learner',profileType:'child',reviewMode:'parent',avatarColor:'#3F6B52'};}
 function readingInitial(name){return String(name||'R').trim().slice(0,1).toUpperCase();}
 function readingBookById(id){return readingSt.books.find(b=>Number(b.id)===Number(id));}
@@ -10411,7 +10405,7 @@ function readingProgressLabel(book){
 }
 function readingStatusLabel(status){return status==='ready'?'Content ready':status==='failed'?'Content needs attention':status==='processing'?'Indexing content…':status==='queued'?'Waiting to index':'No evidence file';}
 async function loadReadingData(){
-  const weekStart=readingISODate(readingWeekStartDate());
+  const weekStart=weekStartKey(todayKey());
   const [profilesData,booksData,sessionsData,weekData]=await Promise.all([
     apiFetch('GET','/reading/profiles'),
     apiFetch('GET',`/reading/books?profileId=${encodeURIComponent(readingSt.profileId)}`),
@@ -10468,8 +10462,8 @@ function renderReadingCurrent(book){
 function renderReadingWeek(){
   const summary=readingSt.week?.summary||{days:[],daysRead:0,sessions:0,minutes:0,skills:[]},byDate={};
   (summary.days||[]).forEach(d=>byDate[d.date]=d);
-  const start=readingWeekStartDate(),today=readingToday(),days=[];
-  for(let i=0;i<7;i++){const date=new Date(start);date.setDate(start.getDate()+i);const iso=readingISODate(date),entry=byDate[iso];days.push(`<div class="reading-day ${entry?'read':''} ${iso===today?'today':''}"><div class="reading-day-label">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]}</div><div class="reading-day-mark">${entry?entry.sessions:'—'}</div><div class="reading-day-book">${escHTML(entry?.books?.[0]||'')}</div></div>`);}
+  const today=todayKey(),start=weekStartKey(today),days=[];
+  for(let i=0;i<7;i++){const iso=shiftDateKey(start,i),entry=byDate[iso];days.push(`<div class="reading-day ${entry?'read':''} ${iso===today?'today':''}"><div class="reading-day-label">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]}</div><div class="reading-day-mark">${entry?entry.sessions:'—'}</div><div class="reading-day-book">${escHTML(entry?.books?.[0]||'')}</div></div>`);}
   const focus=(summary.skills||[]).find(s=>s.state==='revisit')||(summary.skills||[]).find(s=>s.state==='developing')||(summary.skills||[])[0];
   const focusName=focus?.skill||'Gist / Main Idea',state=focus?.state||'developing';
   const dayCount=summary.daysRead||0;
@@ -10554,7 +10548,7 @@ async function saveReadingLog(){
   if(!chapter&&!pageFrom&&!pageTo){readingPanelMessage('reading-log-message','Add a chapter, story name, or page range so this log can be revisited.',true);return;}
   const btn=document.querySelector('#reading-log-panel .reading-primary');btn.disabled=true;btn.textContent='Saving and preparing a question…';
   try{
-    const payload={profileId:readingSt.profileId,bookId,sessionDate:readingToday(),chapter,pageFrom,pageTo,percent:readingLogPercent(book),minutes:Number(document.getElementById('reading-log-minutes').value||0),reaction:document.getElementById('reading-log-reaction').value,quickNote:document.getElementById('reading-log-note').value.trim(),responseMode:document.getElementById('reading-log-mode').value,finished:document.getElementById('reading-log-finished').checked};
+    const payload={profileId:readingSt.profileId,bookId,sessionDate:todayKey(),chapter,pageFrom,pageTo,percent:readingLogPercent(book),minutes:Number(document.getElementById('reading-log-minutes').value||0),reaction:document.getElementById('reading-log-reaction').value,quickNote:document.getElementById('reading-log-note').value.trim(),responseMode:document.getElementById('reading-log-mode').value,finished:document.getElementById('reading-log-finished').checked};
     const saved=await apiFetch('POST','/reading/sessions',payload);
     const result=await apiFetch('POST','/reading/checks',{profileId:readingSt.profileId,bookId,sessionId:saved.id,tier:'session',chapter,pageFrom,pageTo});
     readingSt.activeCheck=result.check;readingSt.logOpen=false;readingSt.message='Reading saved. Now explain one idea in your own words.';await loadReadingData();renderReadingJournal();document.getElementById('reading-thinking-panel')?.scrollIntoView({behavior:'smooth',block:'center'});
@@ -10603,7 +10597,7 @@ async function showReadingBookDetail(bookId){try{readingSt.detail=await apiFetch
 function closeReadingDetail(){readingSt.detail=null;renderReadingJournal();}
 async function uploadReadingEvidence(bookId){const file=document.getElementById('reading-detail-evidence').files[0];if(!file){readingSt.message='Choose a PDF or EPUB first.';renderReadingJournal();return;}try{await uploadReadingFile(bookId,file,'ebook');readingSt.message='Evidence file indexed. Content-specific questions are now available when the chapter or page range matches.';await loadReadingData();readingSt.detail=await apiFetch('GET',`/reading/books/${bookId}?profileId=${encodeURIComponent(readingSt.profileId)}`);renderReadingJournal();}catch(e){readingSt.message=e.message;renderReadingJournal();}}
 async function saveReadingPageMap(bookId,assetId){const printPage=Number(document.getElementById('reading-map-print').value),digitalPage=Number(document.getElementById('reading-map-digital').value);try{await apiFetch('PUT',`/reading/books/${bookId}/page-map`,{assetId,printPageStart:printPage,digitalPageStart:digitalPage,note:'Confirmed from Reading Journal'});readingSt.message=`Page mapping saved: printed page ${printPage} matches PDF page ${digitalPage}.`;renderReadingJournal();}catch(e){readingSt.message=e.message;renderReadingJournal();}}
-async function saveReadingWeeklyReview(){const profile=readingProfile();try{await apiFetch('PUT','/reading/weekly-review',{profileId:readingSt.profileId,weekStart:readingISODate(readingWeekStartDate()),reflection:document.getElementById('reading-week-reflection').value.trim(),nextGoal:document.getElementById('reading-week-goal').value.trim(),reviewer:profile.reviewMode==='parent'?'Parent':profile.displayName});readingSt.message='Weekly reflection saved.';await loadReadingData();renderReadingJournal();}catch(e){readingSt.message=e.message;renderReadingJournal();}}
+async function saveReadingWeeklyReview(){const profile=readingProfile();try{await apiFetch('PUT','/reading/weekly-review',{profileId:readingSt.profileId,weekStart:weekStartKey(todayKey()),reflection:document.getElementById('reading-week-reflection').value.trim(),nextGoal:document.getElementById('reading-week-goal').value.trim(),reviewer:profile.reviewMode==='parent'?'Parent':profile.displayName});readingSt.message='Weekly reflection saved.';await loadReadingData();renderReadingJournal();}catch(e){readingSt.message=e.message;renderReadingJournal();}}
 
 /* ===== Initialize ===== */
 async function init(){

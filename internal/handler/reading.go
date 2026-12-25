@@ -23,6 +23,7 @@ type ReadingHandler struct {
 	ai         *ai.Chain
 	cfg        config.ReadingConfig
 	httpClient *http.Client
+	now        func() time.Time
 }
 
 func NewReading(db *sql.DB, chain *ai.Chain, cfg config.ReadingConfig) *ReadingHandler {
@@ -35,6 +36,7 @@ func NewReading(db *sql.DB, chain *ai.Chain, cfg config.ReadingConfig) *ReadingH
 		ai:         chain,
 		cfg:        cfg,
 		httpClient: &http.Client{Timeout: timeout},
+		now:        time.Now,
 	}
 }
 
@@ -338,7 +340,7 @@ func (h *ReadingHandler) createReadingSession(c *gin.Context) {
 		return
 	}
 	if req.SessionDate == "" {
-		req.SessionDate = time.Now().Format("2006-01-02")
+		req.SessionDate = learningTime(h.now()).Format("2006-01-02")
 	}
 	if _, err := time.Parse("2006-01-02", req.SessionDate); err != nil {
 		readingError(c, http.StatusBadRequest, errors.New("sessionDate must use YYYY-MM-DD"))
@@ -533,7 +535,7 @@ func (h *ReadingHandler) getReadingWeeklyReview(c *gin.Context) {
 	profileID := c.DefaultQuery("profileId", "learner")
 	weekStart := c.Query("weekStart")
 	if weekStart == "" {
-		weekStart = readingWeekStart(time.Now()).Format("2006-01-02")
+		weekStart = readingWeekStart(learningTime(h.now())).Format("2006-01-02")
 	}
 	start, err := time.Parse("2006-01-02", weekStart)
 	if err != nil {
@@ -585,7 +587,7 @@ func (h *ReadingHandler) putReadingWeeklyReview(c *gin.Context) {
 		req.ProfileID = "learner"
 	}
 	if req.WeekStart == "" {
-		req.WeekStart = readingWeekStart(time.Now()).Format("2006-01-02")
+		req.WeekStart = readingWeekStart(learningTime(h.now())).Format("2006-01-02")
 	}
 	if _, err := time.Parse("2006-01-02", req.WeekStart); err != nil {
 		readingError(c, http.StatusBadRequest, errors.New("weekStart must use YYYY-MM-DD"))

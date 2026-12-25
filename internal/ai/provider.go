@@ -59,6 +59,16 @@ func (c *Chain) Available() []string {
 	return names
 }
 
+// textTimeout and longTimeout bound one provider attempt of an ordinary text
+// call and of a long reply or image call. Variables so that tests can shorten them.
+var (
+	textTimeout = 2 * time.Minute
+	longTimeout = 5 * time.Minute
+)
+
+// longReplyTokens is the MaxTokens above which a text call gets longTimeout.
+const longReplyTokens = 4096
+
 func (c *Chain) GenerateText(ctx context.Context, req TextRequest) (string, error) {
 	result, err := c.GenerateTextDetailed(ctx, req)
 	return result.Text, err
@@ -71,9 +81,19 @@ func (c *Chain) GenerateTextDetailed(ctx context.Context, req TextRequest) (Text
 	if len(c.providers) == 0 {
 		return TextResult{}, errors.New("no AI providers configured")
 	}
+	limit := textTimeout
+	if req.MaxTokens > longReplyTokens {
+		limit = longTimeout
+	}
 	var errs []error
 	for _, p := range c.providers {
-		result, err := p.GenerateText(ctx, req)
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			break
+		}
+		result, err := withLimit(ctx, limit, func(pctx context.Context) (string, error) {
+			return p.GenerateText(pctx, req)
+		})
 		if err == nil {
 			return TextResult{Text: result, Provider: p.Name()}, nil
 		}
@@ -81,6 +101,19 @@ func (c *Chain) GenerateTextDetailed(ctx context.Context, req TextRequest) (Text
 		errs = append(errs, fmt.Errorf("%s: %w", p.Name(), err))
 	}
 	return TextResult{}, fmt.Errorf("all providers failed: %w", errors.Join(errs...))
+}
+
+// withLimit runs one provider attempt under its own limit. A failure caused by
+// that limit says so: the providers ignore body read errors, so a stalled body
+// would otherwise look like a bad reply.
+func withLimit(ctx context.Context, limit time.Duration, call func(context.Context) (string, error)) (string, error) {
+	pctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	text, err := call(pctx)
+	if err != nil && ctx.Err() == nil && errors.Is(pctx.Err(), context.DeadlineExceeded) {
+		return "", fmt.Errorf("no complete answer within %s: %w", limit, err)
+	}
+	return text, err
 }
 
 // providerTimeout bounds one provider attempt of GenerateTextValidated, so a
@@ -134,11 +167,17 @@ func (c *Chain) GenerateWithVision(ctx context.Context, req VisionRequest) (stri
 	}
 	var errs []error
 	for _, p := range c.providers {
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			break
+		}
 		if !p.SupportsVision() {
 			log.Printf("[ai] vision provider %s skipped: vision not supported", p.Name())
 			continue
 		}
-		result, err := p.GenerateWithVision(ctx, req)
+		result, err := withLimit(ctx, longTimeout, func(pctx context.Context) (string, error) {
+			return p.GenerateWithVision(pctx, req)
+		})
 		if err == nil {
 			return result, nil
 		}

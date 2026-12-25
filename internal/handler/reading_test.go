@@ -290,3 +290,87 @@ func TestParseReadingPDFReportsUnavailableText(t *testing.T) {
 		t.Skip("pdftotext is not installed on this machine")
 	}
 }
+
+// covers: A1
+func TestCleanReadingSectionTitle(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		title     string
+		bookTitle string
+		want      string
+	}{
+		{"lowercase is longer", "x: ȺȺȺȺȺȺ", "ȺȺȺȺȺȺ", "x"},
+		{"separator and book title only", ": ȺȺȺȺȺȺ", "ȺȺȺȺȺȺ", ""},
+		{"does not cut too much", "Chapter One: ȺȺ", "ȺȺ", "Chapter One"},
+		{"ignores case", "Arrival, The Wild Robot", "the wild ROBOT", "Arrival"},
+		{"book title contains a separator", "Arrival: Robots: A Story", "Robots: A Story", "Arrival"},
+		{"no match", "Arrival", "Robots", "Arrival"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := cleanReadingSectionTitle(tt.title, tt.bookTitle); got != tt.want {
+				t.Fatalf("cleanReadingSectionTitle(%q, %q) = %q, want %q", tt.title, tt.bookTitle, got, tt.want)
+			}
+		})
+	}
+}
+
+// Uploaded titles have no length cap, so many separators and a near-matching
+// book title must not cost one comparison per separator.
+func TestCleanReadingSectionTitleLongInput(t *testing.T) {
+	t.Parallel()
+	separators := strings.Repeat(", ", 200_000)
+	bookTitle := strings.Repeat(", ", 100_000) + "x"
+	if got := cleanReadingSectionTitle(separators+"y", bookTitle); got != separators+"y" {
+		t.Fatalf("near match: got %d bytes, want the title unchanged", len(got))
+	}
+	if got := cleanReadingSectionTitle("Arrival: "+bookTitle, bookTitle); got != "Arrival" {
+		t.Fatalf("match: got %d bytes, want %q", len(got), "Arrival")
+	}
+}
+
+// covers: A2
+func TestReadingImportEPUBTitleWhoseLowercaseIsLonger(t *testing.T) {
+	router, _ := newReadingTestRouter(t, config.ReadingConfig{}, ai.NewChain([]ai.Provider{readingTestProvider{}}))
+	var epub bytes.Buffer
+	archive := zip.NewWriter(&epub)
+	files := map[string]string{
+		"META-INF/container.xml": `<?xml version="1.0"?><container><rootfiles><rootfile full-path="OPS/content.opf"/></rootfiles></container>`,
+		"OPS/content.opf":        `<?xml version="1.0"?><package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>ȺȺȺȺȺȺ</dc:title><dc:language>en</dc:language></metadata><manifest><item id="ch1" href="chapter1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch1"/></spine></package>`,
+		"OPS/chapter1.xhtml":     `<html><head><title>x: ȺȺȺȺȺȺ</title></head><body><p>Roz opened her eyes on a wild island and watched the animals carefully.</p></body></html>`,
+	}
+	for name, content := range files {
+		file, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := file.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "long-lowercase.epub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(epub.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/reading/books/import", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	imported := httptest.NewRecorder()
+	router.ServeHTTP(imported, req)
+	if imported.Code != http.StatusCreated {
+		t.Fatalf("import status=%d body=%s", imported.Code, imported.Body.String())
+	}
+}

@@ -1219,3 +1219,23 @@ func TestP4FactorsMultiplesStoryProblemsNameTheirPicture(t *testing.T) {
 		t.Fatalf("parent coach notes lack the drawing line: %s", notes)
 	}
 }
+
+// covers: A3
+func TestFourOperationsAndDecimalsTopicsUseDeepPacks(t *testing.T) {
+	t.Parallel()
+	found := 0
+	for _, seed := range curriculumSeedTopics() {
+		code := seed.Code
+		if !strings.Contains(code, "FOUR-OPERATIONS") && !strings.Contains(code, "DECIMALS") {
+			continue
+		}
+		found++
+		pack := buildTopicLessonPack(model.CurriculumTopic{TopicCode: code})
+		if _, ok := pack["artifactVersion"]; !ok {
+			t.Errorf("%s: lesson pack has no artifactVersion, want its own deep pack", code)
+		}
+	}
+	if found != 3 {
+		t.Errorf("found %d four-operations and decimals seed topics, want 3", found)
+	}
+}

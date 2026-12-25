@@ -2356,12 +2356,6 @@ function openParentPronunciationEditor(row,record){
   };
 }
 
-function renderReviewHub(){
-  const el=document.getElementById('review-math-count');if(!el)return;
-  const count=todayReviewCount();
-  el.textContent=count?`${count} saved math ${count===1?'mistake':'mistakes'} ready to practise`:'No saved math mistakes are waiting';
-}
-
 const TYPE_LABELS={
   'daily:mixed':'Daily·Mixed Training',
   'improve:mini':'Improve·Math Mini Test',
@@ -3226,11 +3220,6 @@ async function startChineseReview(){
   document.getElementById('zh-review-quiz')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
-function startChineseAllReview(){
-  startChineseQuiz(allChineseItems(),'review','zh-review-quiz',{limit:20});
-  document.getElementById('zh-review-quiz')?.scrollIntoView({behavior:'smooth',block:'start'});
-}
-
 async function startChineseWrongReview(){
   let items=[];
   try{
@@ -3253,10 +3242,6 @@ function openChineseSetReview(i){
   if(!group)return;
   showChineseModule('review',document.getElementById('zh-mod-review-btn'));
   document.getElementById(`zh-set-${i}`)?.scrollIntoView({behavior:'smooth',block:'start'});
-}
-
-function startChineseSetReview(i){
-  startChineseSetRound(i,1);
 }
 
 async function renderChineseReviewDashboard(){
@@ -7202,10 +7187,6 @@ function applyRoute(route){
 function go(id,btn){
   navigate('#/math/'+id);
 }
-function goSubject(s,btn){
-  const routes={math:'#/math/add',english:'#/english/vocab',engcurr:'#/english-curriculum',engdiag:'#/english/diagnostic',chinese:'#/chinese/core',curriculum:'#/curriculum',daily:'#/daily',improve:'#/improve',diagnostic:'#/diagnostic',reading:'#/reading'};
-  navigate(routes[s]||'#/home');
-}
 function showSub(id,btn){
   const sec=document.getElementById('sec-vertical');
   sec.querySelectorAll('.stab').forEach(b=>b.classList.remove('on'));
@@ -9768,10 +9749,6 @@ async function speakChineseChar(pinyin,btn){
   }
   await playAudioURL(chineseSyllablePath(key),{rate:1}).catch(e=>console.warn('chinese syllable audio failed:',key,e));
 }
-async function speakChinese(text,opts={}){
-  return speakChineseSentence(text,opts);
-}
-
 async function speakPinyinSound(text){
   const s=(text||'').trim();
   if(!s)return;

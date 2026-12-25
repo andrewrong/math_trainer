@@ -601,16 +601,21 @@ func (h *ChineseHandler) reviewRounds(c *gin.Context) {
 }
 
 func (h *ChineseHandler) startReviewRound(c *gin.Context) {
-	idx, _ := strconv.Atoi(c.Param("roundIndex"))
+	idx, err := strconv.Atoi(c.Param("roundIndex"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, model.APIError{Error: "roundIndex must be a number"})
+		return
+	}
 	if idx < 1 {
 		idx = 1
 	}
 	items := h.loadSetItems(c, c.Param("weekId"))
-	start := (idx - 1) * 20
-	if start >= len(items) {
+	// Compare round numbers first: (idx-1)*20 overflows for a huge idx.
+	if idx > (len(items)+19)/20 {
 		c.JSON(http.StatusOK, gin.H{"items": []model.ChineseItem{}})
 		return
 	}
+	start := (idx - 1) * 20
 	end := start + 20
 	if end > len(items) {
 		end = len(items)

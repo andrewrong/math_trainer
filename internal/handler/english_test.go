@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -374,5 +375,51 @@ func TestCheckSentenceNamesLowercaseL(t *testing.T) {
 		resp.Feedback != "The letter you typed is a lowercase l, not a capital I. Please type a capital I." ||
 		resp.Corrected != "I sometimes like to wrestle." {
 		t.Fatalf("resp = %+v", resp)
+	}
+}
+
+// covers: A1
+func TestSaveDiagnosticRejectsNullReport(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name     string
+		body     string
+		wantCode int
+		wantRows int
+	}{
+		{name: "null report", body: `{"report":null}`, wantCode: http.StatusBadRequest, wantRows: 0},
+		{name: "array report", body: `{"report":[]}`, wantCode: http.StatusBadRequest, wantRows: 0},
+		{name: "empty object report", body: `{"report":{}}`, wantCode: http.StatusOK, wantRows: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			database, err := appdb.Open(filepath.Join(t.TempDir(), "diagnostic.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { database.Close() })
+			router := gin.New()
+			router.Use(gin.Recovery())
+			NewEnglish(database, ai.NewChain(nil)).Register(router.Group("/api/v1"))
+
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/english/diagnostics", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status = %d, want %d; body %s", rec.Code, tc.wantCode, rec.Body)
+			}
+			if tc.wantCode == http.StatusBadRequest && !strings.Contains(rec.Body.String(), "report must be a JSON object") {
+				t.Fatalf("body = %s, want the report object error", rec.Body)
+			}
+			var rows int
+			if err := database.QueryRow(`SELECT COUNT(*) FROM english_diagnostics`).Scan(&rows); err != nil {
+				t.Fatal(err)
+			}
+			if rows != tc.wantRows {
+				t.Fatalf("saved rows = %d, want %d", rows, tc.wantRows)
+			}
+		})
 	}
 }

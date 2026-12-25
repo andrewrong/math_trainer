@@ -1,5 +1,5 @@
 bin/
-server
+/server
 server.log
 math_trainer.db
 config.yaml

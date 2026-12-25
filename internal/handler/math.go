@@ -118,6 +118,11 @@ func (h *MathHandler) upsertWrong(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, model.APIError{Error: err.Error()})
 		return
 	}
+	h.saveWrong(c, req)
+}
+
+// saveWrong applies req.Delta to the wrong-answer count and writes the response.
+func (h *MathHandler) saveWrong(c *gin.Context, req model.UpsertWrongReq) {
 	if req.Delta > 0 {
 		// Insert or increment
 		_, err := h.db.ExecContext(c, `
@@ -138,8 +143,12 @@ func (h *MathHandler) upsertWrong(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
 		}
-		h.db.ExecContext(c, `DELETE FROM wrong_answers WHERE key=? AND category=? AND count<=0`,
+		_, err = h.db.ExecContext(c, `DELETE FROM wrong_answers WHERE key=? AND category=? AND count<=0`,
 			req.Key, req.Category)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
+			return
+		}
 	}
 	c.JSON(http.StatusOK, model.OKResponse{OK: true})
 }
@@ -159,9 +168,7 @@ func (h *MathHandler) upsertChallengeWeak(c *gin.Context) {
 		return
 	}
 	req.Category = "challenge"
-	// Rebuild request context
-	c.Set("overrideReq", req)
-	h.upsertWrongWithReq(c, req)
+	h.saveWrong(c, req)
 }
 
 func (h *MathHandler) deleteChallengeWeak(c *gin.Context) {
@@ -169,23 +176,6 @@ func (h *MathHandler) deleteChallengeWeak(c *gin.Context) {
 	if _, err := h.db.ExecContext(c, `DELETE FROM wrong_answers WHERE key=? AND category='challenge'`, key); err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
-	}
-	c.JSON(http.StatusOK, model.OKResponse{OK: true})
-}
-
-func (h *MathHandler) upsertWrongWithReq(c *gin.Context, req model.UpsertWrongReq) {
-	if req.Delta > 0 {
-		h.db.ExecContext(c, `
-			INSERT INTO wrong_answers(key,category,q_a,q_op,q_b,q_ans,count)
-			VALUES(?,?,?,?,?,?,1)
-			ON CONFLICT(key,category) DO UPDATE SET count=count+1, updated_at=datetime('now')`,
-			req.Key, req.Category, req.A, req.Op, req.B, req.Ans)
-	} else if req.Delta < 0 {
-		h.db.ExecContext(c, `
-			UPDATE wrong_answers SET count=count-1, updated_at=datetime('now')
-			WHERE key=? AND category=?`, req.Key, req.Category)
-		h.db.ExecContext(c, `DELETE FROM wrong_answers WHERE key=? AND category=? AND count<=0`,
-			req.Key, req.Category)
 	}
 	c.JSON(http.StatusOK, model.OKResponse{OK: true})
 }

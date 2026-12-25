@@ -35,6 +35,9 @@ const (
 	maxReadingUpload    = 120 << 20
 	maxReadingEvidence  = 14000
 	maxReadingOCRResult = 64 << 20
+	// maxReadingHTMLDepth bounds the recursion over a parsed page, whatever
+	// nesting the HTML parser accepts.
+	maxReadingHTMLDepth = 1024
 )
 
 type readingSection struct {
@@ -540,10 +543,14 @@ func extractReadingHTML(data []byte) (string, string) {
 	if err != nil {
 		return "", ""
 	}
-	var title string
+	return readingHTMLText(doc)
+}
+
+// readingHTMLText returns the first heading and the visible text of a parsed page.
+func readingHTMLText(doc *html.Node) (title, body string) {
 	parts := []string{}
-	var walk func(*html.Node, bool)
-	walk = func(node *html.Node, skip bool) {
+	var walk func(*html.Node, bool, int)
+	walk = func(node *html.Node, skip bool, depth int) {
 		if node.Type == html.ElementNode {
 			name := strings.ToLower(node.Data)
 			if name == "script" || name == "style" || name == "svg" || name == "nav" {
@@ -559,11 +566,14 @@ func extractReadingHTML(data []byte) (string, string) {
 				parts = append(parts, value)
 			}
 		}
+		if depth >= maxReadingHTMLDepth {
+			return
+		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			walk(child, skip)
+			walk(child, skip, depth+1)
 		}
 	}
-	walk(doc, false)
+	walk(doc, false, 0)
 	return title, strings.Join(parts, " ")
 }
 

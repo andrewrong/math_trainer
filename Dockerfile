@@ -4,7 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -o /out/math_trainer ./cmd/server
+RUN go build -trimpath -ldflags="-s -w" -o /out/math_trainer ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \

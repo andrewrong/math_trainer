@@ -35,17 +35,17 @@ ai:
 
   providers:
     anthropic:
-      api_key: "" # 或 env: ANTHROPIC_API_KEY
+      api_key: "" # 或 env: MATHTRAINER_AI_PROVIDERS_ANTHROPIC_API_KEY
       model: "claude-haiku-4-5-20251001"
       base_url: "https://api.anthropic.com"
 
     openai:
-      api_key: "" # 或 env: OPENAI_API_KEY
+      api_key: "" # 或 env: MATHTRAINER_AI_PROVIDERS_OPENAI_API_KEY
       model: "gpt-4o-mini"
       base_url: "https://api.openai.com/v1"
 
     gemini:
-      api_key: "" # 或 env: GEMINI_API_KEY
+      api_key: "" # 或 env: MATHTRAINER_AI_PROVIDERS_GEMINI_API_KEY
       model: "gemini-2.0-flash"
       base_url: "https://generativelanguage.googleapis.com"
 
@@ -60,7 +60,7 @@ ai:
       api_key: "lm-studio" # LM Studio 接受任意非空 key
 
     openrouter:
-      api_key: "" # 或 env: OPENROUTER_API_KEY，从 openrouter.ai/keys 获取
+      api_key: "" # 或 env: MATHTRAINER_AI_PROVIDERS_OPENROUTER_API_KEY，从 openrouter.ai/keys 获取
       # 模型示例（完整列表见 openrouter.ai/models）：
       #   anthropic/claude-3-5-haiku
       #   google/gemini-2.0-flash

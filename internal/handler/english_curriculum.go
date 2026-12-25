@@ -35,14 +35,14 @@ func (h *EnglishCurriculumHandler) Register(r gin.IRouter) {
 }
 
 func (h *EnglishCurriculumHandler) ensureSeed(c *gin.Context) error {
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
 	for _, u := range englishCurriculumSeedUnits() {
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO english_curriculum_units(unit_id,grade,book,unit_no,title,page_start,sort_order)
 			VALUES(?,?,?,?,?,?,?)
 			ON CONFLICT(unit_id) DO UPDATE SET
@@ -57,13 +57,13 @@ func (h *EnglishCurriculumHandler) ensureSeed(c *gin.Context) error {
 		}
 		for _, l := range englishCurriculumLessonsFor(u) {
 			var n int
-			if err := tx.QueryRowContext(c, `SELECT COUNT(*) FROM english_curriculum_lessons WHERE unit_id=? AND lesson_code=?`, u.UnitID, l["lessonCode"]).Scan(&n); err != nil {
+			if err := tx.QueryRowContext(txContext(c), `SELECT COUNT(*) FROM english_curriculum_lessons WHERE unit_id=? AND lesson_code=?`, u.UnitID, l["lessonCode"]).Scan(&n); err != nil {
 				return err
 			}
 			if n > 0 {
 				continue
 			}
-			if _, err := tx.ExecContext(c, `
+			if _, err := tx.ExecContext(txContext(c), `
 				INSERT INTO english_curriculum_lessons(unit_id,lesson_code,title,skill_focus,source_ref,sort_order)
 				VALUES(?,?,?,?,?,?)`,
 				u.UnitID, l["lessonCode"], l["title"], l["skillFocus"], l["sourceRef"], l["sortOrder"]); err != nil {
@@ -130,14 +130,14 @@ func (h *EnglishCurriculumHandler) importContents(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, model.APIError{Error: err.Error()})
 		return
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
 	defer tx.Rollback()
 	for _, u := range units {
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO english_curriculum_units(unit_id,grade,book,unit_no,title,page_start,sort_order)
 			VALUES(?,?,?,?,?,?,?)
 			ON CONFLICT(unit_id) DO UPDATE SET
@@ -153,14 +153,14 @@ func (h *EnglishCurriculumHandler) importContents(c *gin.Context) {
 		}
 		for _, l := range englishCurriculumLessonsFor(u) {
 			var n int
-			if err := tx.QueryRowContext(c, `SELECT COUNT(*) FROM english_curriculum_lessons WHERE unit_id=? AND lesson_code=?`, u.UnitID, l["lessonCode"]).Scan(&n); err != nil {
+			if err := tx.QueryRowContext(txContext(c), `SELECT COUNT(*) FROM english_curriculum_lessons WHERE unit_id=? AND lesson_code=?`, u.UnitID, l["lessonCode"]).Scan(&n); err != nil {
 				c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 				return
 			}
 			if n > 0 {
 				continue
 			}
-			if _, err := tx.ExecContext(c, `
+			if _, err := tx.ExecContext(txContext(c), `
 				INSERT INTO english_curriculum_lessons(unit_id,lesson_code,title,skill_focus,source_ref,sort_order)
 				VALUES(?,?,?,?,?,?)`,
 				u.UnitID, l["lessonCode"], l["title"], l["skillFocus"], l["sourceRef"], l["sortOrder"]); err != nil {
@@ -168,7 +168,7 @@ func (h *EnglishCurriculumHandler) importContents(c *gin.Context) {
 				return
 			}
 		}
-		if _, err := tx.ExecContext(c, `DELETE FROM english_curriculum_artifacts WHERE unit_id=? AND artifact_type='unitPack'`, u.UnitID); err != nil {
+		if _, err := tx.ExecContext(txContext(c), `DELETE FROM english_curriculum_artifacts WHERE unit_id=? AND artifact_type='unitPack'`, u.UnitID); err != nil {
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
 		}

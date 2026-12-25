@@ -351,13 +351,13 @@ func (h *ReadingHandler) createReadingSession(c *gin.Context) {
 		readingError(c, http.StatusBadRequest, errors.New("reading progress values are out of range"))
 		return
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		readingError(c, http.StatusInternalServerError, err)
 		return
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(c, `
+	result, err := tx.ExecContext(txContext(c), `
 		INSERT INTO reading_sessions(profile_id,book_id,session_date,chapter,page_from,page_to,percent,minutes,reaction,quick_note,response_mode)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, req.ProfileID, req.BookID, req.SessionDate, strings.TrimSpace(req.Chapter), req.PageFrom, req.PageTo, req.Percent, req.Minutes, req.Reaction, strings.TrimSpace(req.QuickNote), req.ResponseMode)
 	if err != nil {
@@ -373,7 +373,7 @@ func (h *ReadingHandler) createReadingSession(c *gin.Context) {
 	if page == 0 {
 		page = req.PageFrom
 	}
-	_, err = tx.ExecContext(c, `
+	_, err = tx.ExecContext(txContext(c), `
 		INSERT INTO reading_progress(profile_id,book_id,chapter,page_number,percent,status,updated_at)
 		VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)
 		ON CONFLICT(profile_id,book_id) DO UPDATE SET
@@ -467,20 +467,20 @@ func (h *ReadingHandler) respondReadingCheck(c *gin.Context) {
 	if req.ResponseMode == "" {
 		req.ResponseMode = "typed"
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		readingError(c, http.StatusInternalServerError, err)
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(c, `UPDATE reading_checks SET responses_json=?,feedback_json=?,response_mode=?,provider_name=CASE WHEN ?<>'' THEN ? ELSE provider_name END,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+	if _, err := tx.ExecContext(txContext(c), `UPDATE reading_checks SET responses_json=?,feedback_json=?,response_mode=?,provider_name=CASE WHEN ?<>'' THEN ? ELSE provider_name END,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
 		string(responsesJSON), string(feedbackJSON), req.ResponseMode, provider, provider, checkID); err != nil {
 		readingError(c, http.StatusInternalServerError, err)
 		return
 	}
 	for _, item := range feedback {
 		state := normalizedReadingState(item.SuggestedState)
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO reading_skill_observations(check_id,profile_id,skill,suggested_state)
 			VALUES(?,?,?,?)
 			ON CONFLICT(check_id,skill) DO UPDATE SET suggested_state=excluded.suggested_state`, checkID, check.ProfileID, item.Skill, state); err != nil {

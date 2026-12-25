@@ -200,7 +200,7 @@ func (h *EnglishHandler) updateWeekWords(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
-	if err := h.replaceWeekContent(c, weekID, content); err != nil {
+	if err := h.replaceWeekContent(txContext(c), weekID, content); err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
@@ -375,18 +375,18 @@ func (h *EnglishHandler) updateFridaySpelling(c *gin.Context) {
 			mistakes = append(mistakes, word)
 		}
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(c, `DELETE FROM english_friday_spelling_mistakes WHERE week_id=?`, weekID); err != nil {
+	if _, err := tx.ExecContext(txContext(c), `DELETE FROM english_friday_spelling_mistakes WHERE week_id=?`, weekID); err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
 	for _, word := range mistakes {
-		if _, err := tx.ExecContext(c, `INSERT INTO english_friday_spelling_mistakes(week_id,word) VALUES(?,?)`, weekID, word); err != nil {
+		if _, err := tx.ExecContext(txContext(c), `INSERT INTO english_friday_spelling_mistakes(week_id,word) VALUES(?,?)`, weekID, word); err != nil {
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
 		}

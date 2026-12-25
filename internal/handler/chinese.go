@@ -149,19 +149,19 @@ func (h *ChineseHandler) createWeek(c *gin.Context) {
 		return
 	}
 	weekID := fmt.Sprintf("zh-%d", time.Now().UnixNano())
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(c, `INSERT INTO chinese_weeks(week_id,label) VALUES(?,?)`, weekID, req.Label); err != nil {
+	if _, err := tx.ExecContext(txContext(c), `INSERT INTO chinese_weeks(week_id,label) VALUES(?,?)`, weekID, req.Label); err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
 	for _, it := range items {
 		words, _ := json.Marshal(it.Words)
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO chinese_items(week_id,character,pinyin,tone,meaning,words_json,example_sentence,pinyin_hint,shape_hint)
 			VALUES(?,?,?,?,?,?,?,?,?)`,
 			weekID, it.Character, it.Pinyin, it.Tone, it.Meaning, string(words), it.ExampleSentence, it.PinyinHint, it.ShapeHint); err != nil {
@@ -503,12 +503,12 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 	if !req.Correct {
 		wrong = 1
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 		return
 	}
-	if _, err := tx.ExecContext(c, `
+	if _, err := tx.ExecContext(txContext(c), `
 		INSERT INTO chinese_review_stats(character,wrong_count,review_count,pinyin_wrong,recognition_wrong,last_reviewed_at)
 		VALUES(?,?,?,?,?,datetime('now'))
 		ON CONFLICT(character) DO UPDATE SET
@@ -527,7 +527,7 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 		if req.Correct {
 			kindWrong = 0
 		}
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO chinese_review_kind_stats(character,kind,wrong_count,last_reviewed_at)
 			VALUES(?,?,?,datetime('now'))
 			ON CONFLICT(character,kind) DO UPDATE SET
@@ -540,7 +540,7 @@ func (h *ChineseHandler) updateReview(c *gin.Context) {
 		}
 	}
 	if isScheduleKind(req.Kind) {
-		if err := h.updateSchedule(c, tx, req.Character, req.Kind); err != nil {
+		if err := h.updateSchedule(txContext(c), tx, req.Character, req.Kind); err != nil {
 			_ = tx.Rollback()
 			c.JSON(http.StatusInternalServerError, model.APIError{Error: err.Error()})
 			return
@@ -1154,7 +1154,7 @@ func (h *ChineseHandler) saveEnrichedWeek(c *gin.Context, stored, enriched []mod
 	for _, it := range enriched {
 		byID[it.ID] = it
 	}
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		return 0, err
 	}
@@ -1168,13 +1168,13 @@ func (h *ChineseHandler) saveEnrichedWeek(c *gin.Context, stored, enriched []mod
 		newMeaning := old.Meaning == "" && en.Meaning != ""
 		newWords := len(old.Words) == 0 && len(en.Words) > 0
 		if newMeaning {
-			if _, err := tx.ExecContext(c, `UPDATE chinese_items SET meaning=? WHERE id=? AND meaning=''`, en.Meaning, old.ID); err != nil {
+			if _, err := tx.ExecContext(txContext(c), `UPDATE chinese_items SET meaning=? WHERE id=? AND meaning=''`, en.Meaning, old.ID); err != nil {
 				return 0, err
 			}
 		}
 		if newWords {
 			words, _ := json.Marshal(en.Words)
-			if _, err := tx.ExecContext(c, `UPDATE chinese_items SET words_json=? WHERE id=?`, string(words), old.ID); err != nil {
+			if _, err := tx.ExecContext(txContext(c), `UPDATE chinese_items SET words_json=? WHERE id=?`, string(words), old.ID); err != nil {
 				return 0, err
 			}
 		}

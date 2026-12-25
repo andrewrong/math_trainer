@@ -587,7 +587,7 @@ func (h *EnglishHandler) saveDiagnostic(c *gin.Context) {
 	}
 
 	report := map[string]any{}
-	if err := json.Unmarshal(req.Report, &report); err != nil {
+	if err := json.Unmarshal(req.Report, &report); err != nil || report == nil {
 		c.JSON(http.StatusBadRequest, model.APIError{Error: "report must be a JSON object"})
 		return
 	}

@@ -90,14 +90,14 @@ func (h *ReadingHandler) importReadingBook(c *gin.Context) {
 	metadata.ISBN = strings.TrimSpace(metadata.ISBN)
 	metadata.Publisher = strings.TrimSpace(metadata.Publisher)
 
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		_ = os.Remove(path)
 		readingError(c, http.StatusInternalServerError, err)
 		return
 	}
 	defer tx.Rollback()
-	bookResult, err := tx.ExecContext(c, `
+	bookResult, err := tx.ExecContext(txContext(c), `
 		INSERT INTO reading_books(title,author,genre,language,isbn,publisher,metadata_source)
 		VALUES(?,?,?,?,?,?,?)`, metadata.Title, metadata.Author, metadata.Genre, metadata.Language, metadata.ISBN, metadata.Publisher, "ebook-auto")
 	if err != nil {
@@ -106,7 +106,7 @@ func (h *ReadingHandler) importReadingBook(c *gin.Context) {
 		return
 	}
 	bookID, _ := bookResult.LastInsertId()
-	assetResult, err := tx.ExecContext(c, `
+	assetResult, err := tx.ExecContext(txContext(c), `
 		INSERT INTO reading_assets(book_id,asset_type,source_path,original_name,mime_type,sha256,ingestion_status)
 		VALUES(?,'ebook',?,?,?,?, 'processing')`, bookID, path, header.Filename, mimeType, digest)
 	if err != nil {
@@ -120,7 +120,7 @@ func (h *ReadingHandler) importReadingBook(c *gin.Context) {
 		readingError(c, http.StatusInternalServerError, err)
 		return
 	}
-	if err := h.indexReadingDocument(c, assetID, bookID, sections, metadata); err != nil {
+	if err := h.indexReadingDocument(txContext(c), assetID, bookID, sections, metadata); err != nil {
 		_, _ = h.db.ExecContext(c, `DELETE FROM reading_books WHERE id=?`, bookID)
 		_ = os.Remove(path)
 		readingError(c, http.StatusInternalServerError, fmt.Errorf("index book: %w", err))
@@ -178,7 +178,7 @@ func (h *ReadingHandler) uploadReadingAsset(c *gin.Context) {
 		_, _ = h.db.ExecContext(c, `UPDATE reading_books SET cover_path=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`, path, bookID)
 	}
 	if assetType == "ebook" {
-		if err := h.ingestReadingAsset(c, assetID, bookID, path); err != nil {
+		if err := h.ingestReadingAsset(txContext(c), assetID, bookID, path); err != nil {
 			_, _ = h.db.ExecContext(c, `UPDATE reading_assets SET ingestion_status='failed',ingestion_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`, err.Error(), assetID)
 			c.JSON(http.StatusAccepted, gin.H{"assetId": assetID, "status": "failed", "error": err.Error()})
 			return
@@ -653,7 +653,7 @@ func (h *ReadingHandler) scanReadingLibrary(c *gin.Context) {
 				return nil
 			}
 			assetID, _ := assetResult.LastInsertId()
-			if err := h.ingestReadingAsset(c, assetID, bookID, path); err != nil {
+			if err := h.ingestReadingAsset(txContext(c), assetID, bookID, path); err != nil {
 				_, _ = h.db.ExecContext(c, `UPDATE reading_assets SET ingestion_status='failed',ingestion_error=? WHERE id=?`, err.Error(), assetID)
 				errorsFound = append(errorsFound, entry.Name()+": "+err.Error())
 			} else {

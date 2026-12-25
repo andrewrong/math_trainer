@@ -208,7 +208,7 @@ func resolveMainLesson(options []mainLessonTopic, mode, selectedCode string) (ma
 }
 
 func (h *CurriculumHandler) ensureSeed(c *gin.Context) error {
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func (h *CurriculumHandler) ensureSeed(c *gin.Context) error {
 		obj, _ := json.Marshal(t.Objectives)
 		pre, _ := json.Marshal(t.Prerequisites)
 		rel, _ := json.Marshal(t.Related)
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO curriculum_topics
 			(topic_code, grade, strand, sub_strand, title, objectives_json, prerequisites_json, related_json, sort_order)
 			VALUES(?,?,?,?,?,?,?,?,?)
@@ -236,7 +236,7 @@ func (h *CurriculumHandler) ensureSeed(c *gin.Context) error {
 	}
 	for _, m := range curriculumSeedTextbookMappings() {
 		var n int
-		if err := tx.QueryRowContext(c, `SELECT COUNT(*) FROM curriculum_textbook_map
+		if err := tx.QueryRowContext(txContext(c), `SELECT COUNT(*) FROM curriculum_textbook_map
 			WHERE topic_code=? AND book=? AND chapter_title=? AND source=?`,
 			m.TopicCode, m.Book, m.ChapterTitle, m.Source).Scan(&n); err != nil {
 			return err
@@ -244,7 +244,7 @@ func (h *CurriculumHandler) ensureSeed(c *gin.Context) error {
 		if n > 0 {
 			continue
 		}
-		if _, err := tx.ExecContext(c, `
+		if _, err := tx.ExecContext(txContext(c), `
 			INSERT INTO curriculum_textbook_map(topic_code,textbook_series,book,chapter_title,source,confidence)
 			VALUES(?,?,?,?,?,?)`,
 			m.TopicCode, "My Pals Are Here! Maths", m.Book, m.ChapterTitle, m.Source, m.Confidence); err != nil {
@@ -556,18 +556,18 @@ func (h *CurriculumHandler) saveGeneratedArtifacts(c *gin.Context, t model.Curri
 	// ponytail: local original generator; replace with AI enrichment if these templates become the ceiling.
 	pack, _ := json.Marshal(buildTopicLessonPack(t))
 	cards, _ := json.Marshal(gin.H{"cards": buildTextbookLessonCards(t)})
-	tx, err := h.db.BeginTx(c, nil)
+	tx, err := h.db.BeginTx(txContext(c), nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(c, `DELETE FROM curriculum_artifacts WHERE topic_code=? AND artifact_type IN ('topic_lesson_pack','textbook_lesson_cards')`, t.TopicCode); err != nil {
+	if _, err := tx.ExecContext(txContext(c), `DELETE FROM curriculum_artifacts WHERE topic_code=? AND artifact_type IN ('topic_lesson_pack','textbook_lesson_cards')`, t.TopicCode); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(c, `INSERT INTO curriculum_artifacts(topic_code,artifact_type,content_json) VALUES(?,?,?)`, t.TopicCode, "topic_lesson_pack", string(pack)); err != nil {
+	if _, err := tx.ExecContext(txContext(c), `INSERT INTO curriculum_artifacts(topic_code,artifact_type,content_json) VALUES(?,?,?)`, t.TopicCode, "topic_lesson_pack", string(pack)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(c, `INSERT INTO curriculum_artifacts(topic_code,artifact_type,content_json) VALUES(?,?,?)`, t.TopicCode, "textbook_lesson_cards", string(cards)); err != nil {
+	if _, err := tx.ExecContext(txContext(c), `INSERT INTO curriculum_artifacts(topic_code,artifact_type,content_json) VALUES(?,?,?)`, t.TopicCode, "textbook_lesson_cards", string(cards)); err != nil {
 		return err
 	}
 	return tx.Commit()

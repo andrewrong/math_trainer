@@ -599,12 +599,6 @@ type seedTextbookMapping struct {
 	Confidence   string
 }
 
-type chapterImport struct {
-	ChapterTitle string `json:"chapterTitle"`
-	TopicCode    string `json:"topicCode"`
-	Confidence   string `json:"confidence"`
-}
-
 type scanRow interface {
 	Scan(dest ...any) error
 }
@@ -828,15 +822,6 @@ func buildTopicLessonPack(t model.CurriculumTopic) gin.H {
 			[]gin.H{cq("627 + 248 = ?", "Add by place value.", []string{"865", "875", "885", "975"}, "875", "7+8=15, carry 1. 2 tens + 4 tens + 1 = 7 tens. 6 hundreds + 2 hundreds = 8 hundreds."), cq("14 - 6 = ?", "Use count up or break 10.", []string{"6", "7", "8", "9"}, "8", "From 6 to 10 is 4, and from 10 to 14 is 4. 4 + 4 = 8.")},
 			[]gin.H{cq("4,006 - 2,378 = ?", "Regroup across zeros.", []string{"1,628", "1,738", "2,628", "1,672"}, "1,628", "Regroup 4,006 so the ones and tens can subtract. 4006 - 2378 = 1628."), cq("Which estimate best checks 2,947 + 3,156?", "Round to thousands.", []string{"about 5,000", "about 6,000", "about 7,000", "about 9,000"}, "about 6,000", "2,947 is about 3,000 and 3,156 is about 3,000, so total is about 6,000.")},
 			cq("Maya had 3,275 stickers. She bought 1,486 more and gave away 928. Which expression matches the story?", "Two-step add/sub story.", []string{"3,275 - 1,486 + 928", "3,275 + 1,486 - 928", "3,275 + 1,486 + 928", "3,275 - 1,486 - 928"}, "3,275 + 1,486 - 928", "Bought more means add. Gave away means subtract. The expression follows the story order."))
-	case strings.Contains(code, "FOUR-OPERATIONS"):
-		return mergePack(base, "Algorithms are organised place-value work.", "P4 multiplication and division are not new meanings. They are efficient written methods for equal groups, built from place value, partial products, regrouping, and checking.", "place",
-			[]string{"A multi-digit multiplication splits a number by place value.", "Long division records repeated sharing or grouping one place at a time.", "Every algorithm step must be checkable by estimation or inverse operation."},
-			[]string{"Estimate first so the answer has a sensible size.", "Break the number by place value.", "Work one place at a time and record regrouping.", "For division, divide, multiply, subtract, bring down.", "Check with inverse operation."},
-			[]gin.H{ex("4-digit by 1-digit", "3,426 × 4 means 3,000×4 + 400×4 + 20×4 + 6×4. The written algorithm is a compact way to do those partial products."), ex("Long division", "846 ÷ 3: share 8 hundreds, then 24 tens, then 6 ones. The answer is 282.")},
-			[]gin.H{mis("Writing digits without place value", "Say what each digit represents: 14 tens, 9 hundreds, not just 14 and 9."), mis("Skipping the division check", "Use divisor × quotient + remainder. If it does not rebuild the dividend, the algorithm has an error.")},
-			[]gin.H{cq("236 × 4 = ?", "Use place-value multiplication.", []string{"824", "944", "1244", "914"}, "944", "4×6=24, write 4 carry 2 tens. 4×3 tens + 2 tens = 14 tens, write 4 carry 1 hundred. 4×2 hundreds + 1 hundred = 9 hundreds."), cq("846 ÷ 3 = ?", "Divide hundreds, tens, then ones.", []string{"262", "282", "292", "288"}, "282", "8 hundreds ÷3 gives 2 hundreds with 2 hundreds left. 24 tens ÷3 gives 8 tens. 6 ones ÷3 gives 2 ones.")},
-			[]gin.H{cq("3,218 × 6 is closest to...", "Estimate before calculating.", []string{"1,800", "18,000", "19,000", "190,000"}, "19,000", "3,218 is about 3,200. 3,200 × 6 = 19,200, so about 19,000."), cq("Check 728 ÷ 4 = 182. Which check is correct?", "Use divisor × quotient.", []string{"182 × 4 = 728", "728 × 4 = 2912", "182 + 4 = 186", "728 - 182 = 546"}, "182 × 4 = 728", "Division can be checked by multiplication: quotient × divisor should rebuild the dividend.")},
-			cq("A school orders 24 boxes with 36 pencils in each box. Which method shows the best P4 thinking?", "Use partial products, not guesswork.", []string{"24 + 36", "36 × 20 + 36 × 4", "36 ÷ 24", "24 - 36"}, "36 × 20 + 36 × 4", "Multiplying by 24 means 20 groups of 36 plus 4 groups of 36. This is the logic behind the written algorithm."))
 	case strings.Contains(code, "MULT-DIV") || strings.Contains(code, "FACTORS-MULTIPLES"):
 		return mergePack(base, "Multiplication and division are equal-group stories.", "When a formula is forgotten, rebuild the idea from groups: number of groups, size of each group, and total.", "division",
 			[]string{"Multiplication combines equal groups.", "Division either shares equally or makes equal groups.", "Remainders are leftovers and must be smaller than the divisor."},
@@ -855,15 +840,6 @@ func buildTopicLessonPack(t model.CurriculumTopic) gin.H {
 			[]gin.H{cq("Which is equivalent to 1/2?", "Same amount, different pieces.", []string{"2/3", "2/4", "3/5", "4/6"}, "2/4", "Split each half into two equal parts and 1/2 becomes 2/4."), cq("5/4 is...", "4 fourths make one whole.", []string{"less than 1", "equal to 1", "1 1/4", "2 1/4"}, "1 1/4", "5 fourths = 4 fourths + 1 fourth.")},
 			[]gin.H{cq("Which is greater?", "Use equivalent parts or a number line.", []string{"2/3", "3/6", "They are equal", "Cannot tell"}, "2/3", "3/6 = 1/2, and 2/3 is greater than 1/2."), cq("1 2/5 = ?", "Convert mixed number to improper fraction.", []string{"3/5", "5/7", "7/5", "12/5"}, "7/5", "1 whole is 5/5. 5/5 + 2/5 = 7/5.")},
 			cq("A ribbon is 3/4 m. Sara uses 1/3 m. Which idea helps compare what is left?", "Different denominators need common-sized pieces.", []string{"Subtract 3 - 1 only", "Use common equal parts", "Compare only denominators", "Ignore the units"}, "Use common equal parts", "Fourth and third pieces are different sizes. Common equal parts make the subtraction meaningful."))
-	case strings.Contains(code, "DECIMALS"):
-		return mergePack(base, "Decimals extend place value to parts smaller than one.", "Tenths, hundredths, and thousandths are the same place-value idea continuing after the ones place.", "decimal",
-			[]string{"0.6 means 6 tenths, not 6 ones.", "Adding zeros after a decimal can keep the same value.", "Decimal operations work best when decimal points are lined up."},
-			[]string{"Name each decimal place.", "Use equivalent forms like 0.6 = 0.60.", "Line up decimal points.", "Estimate before calculating."},
-			[]gin.H{ex("Place value", "3.472 means 3 ones, 4 tenths, 7 hundredths, and 2 thousandths."), ex("Compare", "2.5 = 2.50, so 2.50 is greater than 2.47.")},
-			[]gin.H{mis("Thinking more digits means bigger", "0.9 is bigger than 0.12 because 9 tenths is bigger than 1 tenth."), mis("Not lining up decimal points", "Add by place value: tenths with tenths, hundredths with hundredths.")},
-			[]gin.H{cq("0.6 + 0.25 = ?", "Write 0.6 as 0.60.", []string{"0.31", "0.65", "0.85", "0.925"}, "0.85", "0.60 + 0.25 = 0.85."), cq("What is the value of 7 in 3.472?", "Look at the second digit after the decimal.", []string{"7 ones", "7 tenths", "7 hundredths", "7 thousandths"}, "7 hundredths", "Tenths, hundredths, thousandths: the 7 is hundredths.")},
-			[]gin.H{cq("Which is greatest?", "Add zeros to compare.", []string{"0.8", "0.75", "0.708", "0.079"}, "0.8", "0.8 = 0.800, which is greater than 0.750, 0.708, and 0.079."), cq("4.5 - 1.28 = ?", "Line up decimal points.", []string{"3.22", "3.32", "3.28", "2.22"}, "3.22", "4.50 - 1.28 = 3.22.")},
-			cq("A bottle has 1.25 l of juice. Another has 0.8 l. About how much juice altogether?", "Estimate and use decimal place value.", []string{"about 1 l", "about 2 l", "about 3 l", "about 8 l"}, "about 2 l", "1.25 is about 1.3 and 0.8 is about 0.8; together about 2.1 l, so about 2 l."))
 	case strings.Contains(code, "MONEY"):
 		return mergePack(base, "Money uses decimal place value in a real situation.", "Dollars and cents are connected: 100 cents make 1 dollar, so careful regrouping matters.", "decimal",
 			[]string{"$1 = 100 cents.", "Money addition and subtraction follow place value.", "Word problems need you to decide whether money is combined, spent, or compared."},

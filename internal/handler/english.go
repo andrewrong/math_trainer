@@ -23,10 +23,11 @@ type EnglishHandler struct {
 	db             *sql.DB
 	ai             *ai.Chain
 	pronunciations *pronunciation.Service
+	now            func() time.Time
 }
 
 func NewEnglish(db *sql.DB, chain *ai.Chain) *EnglishHandler {
-	return &EnglishHandler{db: db, ai: chain, pronunciations: pronunciation.New(db)}
+	return &EnglishHandler{db: db, ai: chain, pronunciations: pronunciation.New(db), now: time.Now}
 }
 
 func (h *EnglishHandler) Register(r gin.IRouter) {
@@ -993,10 +994,11 @@ func (h *EnglishHandler) generateWeekData(ctx context.Context, words []string) (
 	if err != nil {
 		return nil, err
 	}
-	weekID := weekIDFromNow()
+	today := learningTime(h.now())
+	weekID := weekIDFor(today)
 	week := &model.WeekData{
 		WeekID:      weekID,
-		Label:       weekLabelFromNow(),
+		Label:       weekLabelFor(today),
 		CreatedAt:   time.Now().UTC(),
 		Words:       content.Words,
 		Story:       content.Story,
@@ -1125,14 +1127,13 @@ func (h *EnglishHandler) loadFridayMistakes(ctx context.Context, weekID string) 
 
 // ─── Time helpers ─────────────────────────────────────────────────────────────
 
-func weekIDFromNow() string {
-	t := time.Now()
+func weekIDFor(t time.Time) string {
 	_, week := t.ISOWeek()
 	return fmt.Sprintf("%d-W%02d", t.Year(), week)
 }
 
-func weekLabelFromNow() string {
-	return "Week of " + time.Now().Format("Jan 2, 2006")
+func weekLabelFor(t time.Time) string {
+	return "Week of " + t.Format("Jan 2, 2006")
 }
 
 func parseTime(s string) time.Time {

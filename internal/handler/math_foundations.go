@@ -185,7 +185,7 @@ func (h *MathFoundationsHandler) skillStates(c *gin.Context) ([]foundationSkillS
 		total, correct, hints int
 		day                   string
 	}{}
-	rows, err = h.db.QueryContext(c, `SELECT skill_key,set_key,correct,hint_used,date(created_at) FROM math_foundation_attempts WHERE mode='check' AND set_key<>''`)
+	rows, err = h.db.QueryContext(c, `SELECT skill_key,set_key,correct,hint_used,date(created_at,'+8 hours') FROM math_foundation_attempts WHERE mode='check' AND set_key<>''`)
 	if err != nil {
 		return nil, err
 	}

@@ -24,7 +24,7 @@ func isScheduleKind(kind string) bool {
 }
 
 func (h *ChineseHandler) scheduleDate(days int) string {
-	return h.now().AddDate(0, 0, days).Format(scheduleDateLayout)
+	return learningTime(h.now()).AddDate(0, 0, days).Format(scheduleDateLayout)
 }
 
 // updateSchedule applies one literacy mark to the review schedule.

@@ -339,6 +339,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .lesson-current-link{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--accent);font:inherit;font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:4px;cursor:pointer;}
 .lesson-setting-loading{min-height:210px;display:grid;place-items:center;color:#666;}
 .today-plan-alert{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;padding:12px 14px;border-radius:10px;background:#fcebeb;color:#A32D2D;font-size:14px;line-height:1.5;}
+.today-plan-alert[hidden]{display:none;}
+#save-alert{position:sticky;top:8px;z-index:20;font-size:17px;}
 .today-plan-retry{flex:0 0 auto;border:1px solid #A32D2D;border-radius:8px;background:var(--card);color:#A32D2D;padding:7px 11px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;}
 /* Week word chips */
 .week-words{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
@@ -1161,6 +1163,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   </div>
 </div>
 <main class="main-panel">
+<div class="today-plan-alert" id="save-alert" role="status" aria-live="polite" hidden></div>
 <div class="tabs math-tab-groups" id="math-tabs" style="display:none;">
   <div class="math-tab-group">
     <div class="math-tab-group-label">基础运算</div>
@@ -2378,10 +2381,16 @@ async function saveHistory(record){
 async function loadHistory(){
   try{const d=await apiFetch('GET','/math/sessions');return d.sessions||[];}catch(e){return[];}
 }
+function showSaveProblem(source,error){
+  console.warn(source,error);
+  const notice=document.getElementById('save-alert');
+  notice.textContent='This answer was not saved. You can keep going. Please tell a parent.';
+  notice.hidden=false;
+}
 /* Incremental wrong answer sync — category 'practice' by default */
 function syncWrong(q,delta,category){
   category=category||'practice';
-  apiFetch('PUT','/math/wrongs',{key:q.key,category,a:q.a,op:q.op,b:q.b,ans:q.ans,delta}).catch(e=>console.warn('syncWrong:',e));
+  apiFetch('PUT','/math/wrongs',{key:q.key,category,a:q.a,op:q.op,b:q.b,ans:q.ans,delta}).catch(e=>showSaveProblem('syncWrong:',e));
 }
 async function loadWrongs(){
   try{
@@ -2401,7 +2410,7 @@ async function loadMastered(){
   }catch(e){console.warn('loadMastered:',e);}
 }
 function syncChallengeWeak(q,delta){
-  apiFetch('PUT','/math/challenge/weak',{key:q.key,category:'challenge',a:q.a,op:q.op,b:q.b,ans:q.ans,delta}).catch(e=>console.warn('syncChallengeWeak:',e));
+  apiFetch('PUT','/math/challenge/weak',{key:q.key,category:'challenge',a:q.a,op:q.op,b:q.b,ans:q.ans,delta}).catch(e=>showSaveProblem('syncChallengeWeak:',e));
 }
 async function loadChallengeWeak(){
   try{
@@ -7125,6 +7134,7 @@ function setMathTab(id){
   });
 }
 function applyRoute(route){
+  document.getElementById('save-alert').hidden=true;
   const mathTabs=document.getElementById('math-tabs');
   mathTabs.style.display='none';
   setActivityShell(route);
